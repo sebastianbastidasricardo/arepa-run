@@ -122,7 +122,7 @@ export function createRenderer(canvas) {
   }
 
   function overlay(g) {
-    const s = Math.min(150, w * 0.3), k = s / SIZE, x = w - s - 16, y = 16, p = g.player, o = g.order.target;
+    const s = Math.min(150, w * 0.3), k = s / SIZE, narrow = w <= 620, x = narrow ? 16 : w - s - 16, y = narrow ? h - s - 30 : 16, p = g.player, o = g.order.target;
     c.fillStyle = '#0b1026cc'; c.fillRect(x, y, s, s);
     for (const b of g.city.blocks) { c.fillStyle = b.park ? '#3b8a5f' : '#4a5280'; c.fillRect(x + b.x * k, y + b.y * k, b.size * k, b.size * k); }
     const dot = (q, color, r) => { c.fillStyle = color; c.beginPath(); c.arc(x + q.x * k, y + q.y * k, r, 0, 7); c.fill(); };
