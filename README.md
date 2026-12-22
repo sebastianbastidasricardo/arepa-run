@@ -2,6 +2,8 @@
 
 A small night delivery game for the browser. Pick up hot arepas, cross the city on a scooter and deliver them before the clock runs out. Passing close to cars refills your boost, so the risky line is also the fast one.
 
+**[Play it in your browser](https://sebastianbastidasricardo.github.io/arepa-run/)**
+
 Built for the Ultimate AI Game Hackathon by PROYECT X.
 
 ## Play
