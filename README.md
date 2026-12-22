@@ -1,6 +1,8 @@
 # Arepa Run
 
-A night delivery game for the browser. Pick up hot arepas, cross the city on a scooter and deliver more than Tito, a rival driven by a small neural network, before the clock runs out. The police want you off the road, and the longer you last, the more of them come. Passing close to cars refills your boost, so the risky line is also the fast one.
+![A courier on a red scooter escapes four police cars at night](cover.jpg)
+
+A 3D delivery game for the browser. Pick up hot arepas, cross the city on a scooter and deliver more than Tito, a rival driven by a small neural network, before the clock runs out. The police want you off the road, and the longer you last, the more of them come. Passing close to cars refills your boost, so the risky line is also the fast one.
 
 **[Play it in your browser](https://sebastianbastidasricardo.github.io/arepa-run/)**
 
@@ -22,6 +24,7 @@ Built for the Ultimate AI Game Hackathon by PROYECT X.
 - **Landscapes:** the old town sits between a red canyon, a palm coast, cold highlands and a rain forest.
 - Each delivery adds traffic and shortens the time bonus, so every run ends.
 - Every third delivery you choose one of three upgrades.
+- A run starts at sunset, crosses the night and reaches the morning.
 - After four deliveries it starts to rain now and then, and the streets get slippery.
 - Parks are shortcuts, but grass is slow.
 - **City of the day** gives everyone the same city and orders on the same date, with the standard scooter and no bought life.
@@ -38,13 +41,13 @@ npm run train         # evolves the rival again (about 1 minute)
 npm run train:police  # evolves the police again (about 3 minutes)
 ```
 
-Add `?seed=20` to the address to play the same city again.
+Add `?seed=20` to the address to play the same city again, or `?flat` for the light 2D version. Browsers without WebGL2 get that version by themselves.
 
 ## How AI was used
 
 | Tool | Model | What it did |
 |---|---|---|
-| Claude Code | Claude Opus 5.6 | Proposed the game idea, wrote the code, customer lines, music pattern, tests and this README, and checked the game in a browser |
+| Claude Code | Claude Opus 5.6 | Proposed the game idea, wrote the code, the 3D engine and its shaders, the logo and cover scene, customer lines, music pattern, tests and this README, and checked the game in a browser |
 
 Sebastian Bastidas Ricardo set the scope and directed the work.
 
@@ -84,13 +87,17 @@ Result on 120 cities that were not used in training, per minute, against a rider
 
 It rams 10% more and loses 55% fewer patrols. The gain in training score was 2.53 points, with a standard error of 0.57. New weights are saved only when the gain is clear.
 
+Behind the menu, Tito's network plays the real game by itself.
+
 ### In the workflow
 
 A bot plays 20 cities with every vehicle after each balance change, so the difficulty is measured and not guessed. This showed that the first food truck was far too strong.
 
 ## How it is built
 
-Plain JavaScript modules and Canvas 2D, with no engine, library, image or audio file.
+Plain JavaScript modules and WebGL2, with no engine or library. Models, textures and sounds are made by code.
+
+Each frame has four steps: a shadow map from the sun or moon; the city with street lamps and up to 16 moving lights; fire, smoke and glows; then bloom and film-like colours. Everything solid is an instance of 11 small meshes, so the whole city takes about 20 draw calls. On a Radeon RX 580 a 1920 x 1080 frame took 11.6 ms. Slower computers automatically get fewer pixels.
 
 | File | Job |
 |---|---|
@@ -100,8 +107,12 @@ Plain JavaScript modules and Canvas 2D, with no engine, library, image or audio 
 | `src/courier.js`, `src/upgrades.js` | Orders and crashes, shared by you and Tito; upgrades |
 | `src/police.js`, `src/loot.js`, `src/garage.js` | Patrols and stars; Coins and power-ups; vehicles and extra life |
 | `src/brain.js`, `src/cop-brain.js`, `src/route.js` | Tito's network, the police network and the route planner |
-| `src/zones.js`, `src/scenery.js` | Landscapes; rocks, mountains, plants and vehicles |
-| `src/render.js`, `src/effects.js` | Drawing; fire, smoke, explosions and marks |
+| `src/zones.js` | Landscapes |
+| `src/three-d/gl.js`, `src/three-d/shaders.js` | WebGL2 layer and meshes; materials, light and bloom |
+| `src/three-d/models.js`, `src/three-d/sky.js`, `src/three-d/effects.js` | City, plants and vehicles; time of day; fire, smoke and explosions |
+| `src/three-d/render3d.js`, `src/overlay.js` | One frame of the game; map, arrow and labels on top |
+| `src/render.js`, `src/effects.js`, `src/scenery.js` | The light 2D version |
+| `tools/cover.html` | Stages the cover picture with the real engine |
 | `src/audio.js`, `src/input.js` | Synthesised sound; keyboard and touch |
 | `src/main.js` | Connects everything and runs the rules at a fixed 60 steps per second |
 

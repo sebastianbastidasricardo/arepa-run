@@ -1,6 +1,7 @@
 import { BLOCKS, CELL, DAMAGE, ROAD, SIZE, TRAFFIC } from './config.js';
 import { DIRS } from './traffic.js';
 import { POWERS } from './loot.js';
+import { arepa as drawArepa, drawOverlay, icons } from './overlay.js';
 import { ZONES } from './zones.js';
 import { plant, solid, vehicle } from './scenery.js';
 import { createEffects } from './effects.js';
@@ -98,13 +99,7 @@ export function createRenderer(canvas) {
 
   const corners = (b) => [[b.x + 3, b.y + 3], [b.x + b.size - 3, b.y + 3], [b.x + 3, b.y + b.size - 3], [b.x + b.size - 3, b.y + b.size - 3]];
 
-  function arepa(x, y, r) {
-    c.fillStyle = '#c98a35'; c.beginPath(); c.arc(x, y + r * 0.12, r, 0, 7); c.fill();
-    c.fillStyle = '#f9dc83'; c.beginPath(); c.arc(x, y - r * 0.05, r * 0.94, 0, 7); c.fill();
-    c.strokeStyle = '#8f5520'; c.lineWidth = r / 6; c.lineCap = 'round'; c.beginPath();
-    for (const k of [-0.4, 0, 0.4]) { c.moveTo(x - r * 0.55, y + k * r); c.lineTo(x + r * 0.55, y + k * r); }
-    c.stroke(); c.lineCap = 'butt';
-  }
+  const arepa = (x, y, r) => drawArepa(c, x, y, r);
 
   function stop(order, t) {
     const { target: o, phase } = order, color = phase === 'pickup' ? '#ffc531' : '#5ef0b0', beat = (t * 0.9) % 1;
@@ -124,21 +119,13 @@ export function createRenderer(canvas) {
     if (turn > 0.4) { c.fillStyle = '#fff3b0'; c.beginPath(); c.ellipse(k.x - 1, k.y - 1, 4.5 * turn, 6, 0, 0, 7); c.fill(); }
   }
 
-  const icons = {
-    chili() { c.fillStyle = '#ff3b1f'; c.beginPath(); c.moveTo(-6, -8); c.quadraticCurveTo(12, -9, 11, 3); c.quadraticCurveTo(9, 12, -9, 12); c.quadraticCurveTo(3, 6, -6, -8); c.fill(); c.strokeStyle = '#52d273'; c.lineWidth = 4; c.beginPath(); c.moveTo(-3, -8); c.lineTo(-7, -14); c.stroke(); },
-    coffee() { c.fillStyle = '#fff4dc'; c.fillRect(-9, -5, 15, 15); c.strokeStyle = '#fff4dc'; c.lineWidth = 3; c.beginPath(); c.arc(7, 2, 5, -1.5, 1.5); c.stroke(); c.fillStyle = '#5a2f12'; c.fillRect(-7, -5, 11, 4); c.strokeStyle = '#ffffffaa'; c.lineWidth = 2; c.beginPath(); c.moveTo(-4, -9); c.lineTo(-4, -14); c.moveTo(2, -9); c.lineTo(2, -14); c.stroke(); },
-    magnet() { c.strokeStyle = '#ff3f6e'; c.lineWidth = 7; c.beginPath(); c.arc(0, 1, 9, Math.PI, 0, true); c.stroke(); c.fillStyle = '#fff'; c.fillRect(-12.5, -7, 7, 7); c.fillRect(5.5, -7, 7, 7); },
-    smoke() { c.fillStyle = '#eef2ff'; for (const [x, y, r] of [[-6, 3, 7], [5, 4, 7], [0, -4, 8]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } },
-    life() { c.fillStyle = '#ff5d8f'; c.beginPath(); c.moveTo(0, 12); c.bezierCurveTo(-20, -2, -9, -15, 0, -5); c.bezierCurveTo(9, -15, 20, -2, 0, 12); c.fill(); },
-    wrench() { c.fillStyle = '#eafff6'; c.fillRect(-4, -12, 8, 24); c.fillRect(-12, -4, 24, 8); },
-  };
   function item(it, t) {
     if (it.life < 5 && Math.floor(it.life * 6) % 2) return;
     const color = POWERS[it.kind].color;
     c.globalCompositeOperation = 'lighter'; glow(color, it.x, it.y, 66 + Math.sin(t * 6) * 8); c.globalCompositeOperation = 'source-over';
     c.save(); c.translate(it.x, it.y + Math.sin(t * 4) * 4);
     c.fillStyle = '#11152c'; c.strokeStyle = color; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 23, 0, 7); c.fill(); c.stroke();
-    icons[it.kind](); c.restore();
+    icons[it.kind](c); c.restore();
   }
 
   function beam(length, spread, color = '#fff2b8') {
@@ -225,37 +212,6 @@ export function createRenderer(canvas) {
     } else if (b.height > 0.26 && Math.sin(t * 3 + b.x) > 0) { c.globalCompositeOperation = 'lighter'; glow('#ff2f2f', x + rw * 0.4, y + rh * 0.3, 24); c.globalCompositeOperation = 'source-over'; }
   }
 
-  function weather(t) {
-    c.fillStyle = '#0a144038'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c4d4ff70'; c.lineWidth = 1.5; c.beginPath();
-    for (let i = 0; i < 150; i++) {
-      const x = ((i * 137.5 + t * 160) % (w + 60)) - 30, y = ((i * 251.3 + t * (900 + (i % 5) * 110)) % (h + 60)) - 30;
-      c.moveTo(x, y); c.lineTo(x + 4, y + 22);
-    }
-    c.stroke();
-  }
-
-  function overlay(g, t) {
-    const p = g.player, o = g.order.target, chili = g.power === 'chili' && g.powerLeft > 0;
-    if ((p.boosting || chili) && !still.matches) { // speed lines
-      c.strokeStyle = chili ? '#ff9a4c66' : '#ffffff38'; c.lineWidth = 2; c.beginPath();
-      for (let i = 0; i < 26; i++) { const a = i * 0.2417 * 4 + Math.floor(t * 24) * 1.3, r = Math.max(w, h) * (0.4 + ((i * 7) % 10) * 0.02); c.moveTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); c.lineTo(w / 2 + Math.cos(a) * r * 1.2, h / 2 + Math.sin(a) * r * 1.2); }
-      c.stroke();
-    }
-    if (g.hp < DAMAGE.fire) { c.fillStyle = `rgba(255,40,20,${0.1 + 0.07 * Math.sin(t * 7)})`; c.fillRect(0, 0, w, h); }
-    const narrow = w <= 620, s = Math.min(160, w * 0.3), k = s / SIZE, x = narrow ? 16 : w - s - 16, y = narrow ? h - s - 30 : 16;
-    c.fillStyle = '#0b1026dd'; c.beginPath(); c.roundRect(x - 6, y - 6, s + 12, s + 12, 10); c.fill();
-    for (const b of g.city.blocks) { c.fillStyle = b.park ? '#3b8a5f' : ZONES[b.zone].map; c.fillRect(x + b.x * k, y + b.y * k, b.size * k, b.size * k); }
-    const dot = (q, color, r) => { c.fillStyle = color; c.beginPath(); c.arc(x + q.x * k, y + q.y * k, r, 0, 7); c.fill(); };
-    const color = g.order.phase === 'pickup' ? '#ffc531' : '#5ef0b0';
-    for (const i of g.loot.items) dot(i, '#ffffff', 3);
-    for (const q of g.police.cops) dot(q.body, Math.floor(t * 6) % 2 ? '#ff2d4a' : '#4a86ff', 3.5);
-    dot(g.rival.body, '#c792ff', 4); dot(o, color, 5); dot(p, '#ff5a3c', 4.5);
-    if (Math.hypot(o.x - p.x, o.y - p.y) > 150) {
-      c.save(); c.translate(w / 2 + (p.x - cam.x) * scale(), h / 2 + (p.y - cam.y) * scale()); c.rotate(Math.atan2(o.y - p.y, o.x - p.x));
-      c.fillStyle = color; c.strokeStyle = '#0b1026'; c.lineWidth = 5; c.beginPath(); c.moveTo(98, 0); c.lineTo(70, -15); c.lineTo(77, 0); c.lineTo(70, 15); c.closePath(); c.stroke(); c.fill(); c.restore();
-    }
-  }
-
   return {
     fx,
     shake(n) { if (!still.matches) cam.shake = Math.max(cam.shake, n); },
@@ -291,7 +247,7 @@ export function createRenderer(canvas) {
       for (const o of g.cars) if (near(o.x, o.y)) car(o);
       for (const q of g.police.cops) if (near(q.body.x, q.body.y)) patrol(q, t);
       const r = g.rival.body;
-      if (near(r.x, r.y)) { rider(r, g.rival.order.phase === 'deliver', t, TITO); c.fillStyle = '#e2c8ff'; c.font = `800 16px ${FONT}`; c.textAlign = 'center'; c.fillText('Tito', r.x, r.y - 28); }
+      if (near(r.x, r.y)) { rider(r, g.rival.order.phase === 'deliver', t, TITO); }
       if (g.cause !== 'wreck') rider(p, g.order.phase === 'deliver', t, paint, chili);
       if (playing) {
         const bx = p.x - Math.cos(p.angle) * 20, by = p.y - Math.sin(p.angle) * 20;
@@ -307,10 +263,8 @@ export function createRenderer(canvas) {
       fx.drawAir(c, dt); fx.drawTexts(c, dt);
 
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (g.rain) weather(still.matches ? 0 : t);
-      if (g.power === 'coffee' && g.powerLeft > 0) { c.fillStyle = '#8a5a2a30'; c.fillRect(0, 0, w, h); }
       c.fillStyle = vignette; c.fillRect(0, 0, w, h);
-      if (playing) overlay(g, t);
+      if (playing) drawOverlay(c, w, h, g, t, still.matches, (x, y) => [w / 2 + (x - cam.x) * scale(), h / 2 + (y - cam.y) * scale()]);
     },
   };
 }

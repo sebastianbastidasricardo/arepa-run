@@ -1,5 +1,8 @@
 import { createGame } from './game.js';
 import { createRenderer } from './render.js';
+import { createRenderer3D } from './three-d/render3d.js';
+import { think } from './brain.js';
+import { WEIGHTS } from './brain-weights.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { POWERS } from './loot.js';
@@ -8,8 +11,10 @@ import { ZONES, zoneAt } from './zones.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 1 / 60;
-const renderer = createRenderer($('view')), input = createInput($('view'), $('nitro')), audio = createAudio();
 const params = new URLSearchParams(location.search);
+// 3D when the browser can, the flat version when it cannot or with ?flat.
+const renderer = (!params.has('flat') && createRenderer3D($('view'), $('over'))) || createRenderer($('over'));
+const input = createInput($('over'), $('nitro')), audio = createAudio();
 
 // Everyone gets the same city on the same day (UTC).
 const today = new Date().toISOString().slice(0, 10);
@@ -45,7 +50,16 @@ garage.load(); garage.show();
 
 const newSeed = () => (daily ? Number(today.replaceAll('-', '')) : params.has('seed') ? Number(params.get('seed')) || 1 : Math.floor(Math.random() * 1e9));
 
-let game = createGame(newSeed()), state = 'menu', last = performance.now(), pending = 0, freeze = 0, zone = 'town', toastTimer;
+// Behind the menu, Tito's network plays the real game by itself.
+const demoEvent = (name, data) => { if (name === 'explosion') renderer.fx.explode(data.x, data.y, data.size); };
+const newDemo = () => createGame(Math.floor(Math.random() * 1e9), demoEvent);
+function playDemo() {
+  if (game.over) { game = newDemo(); renderer.snap(game.player); }
+  if (game.choice) game.choose(0);
+  game.update(think(WEIGHTS, game.player, game.order.target, game.cars), STEP);
+}
+
+let game = newDemo(), state = 'menu', last = performance.now(), pending = 0, freeze = 0, zone = 'town', toastTimer;
 renderer.snap(game.player);
 
 function toast(text) {
@@ -171,7 +185,7 @@ function frame(now) {
     if (freeze > 0) freeze -= dt; else pending += dt; // a tiny pause gives hits their weight
     while (pending >= STEP && state === 'playing') { game.update(input.read(), STEP); pending -= STEP; }
     hud();
-  }
+  } else if (state === 'menu') { pending += dt; while (pending >= STEP) { playDemo(); pending -= STEP; } }
   audio.frame(state === 'playing' && !game.choice, game.player.speed, game.player.boosting, game.time < 10, siren());
   renderer.draw(game, dt, state === 'playing', garage.vehicle);
   requestAnimationFrame(frame);

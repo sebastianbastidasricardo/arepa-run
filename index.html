@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Arepa Run</title>
-<meta name="description" content="Deliver hot arepas across a night city before the clock runs out.">
+<meta name="description" content="Deliver hot arepas across a 3D city, outrun police that learned to chase you, and beat Tito.">
+<meta property="og:title" content="Arepa Run">
+<meta property="og:image" content="https://sebastianbastidasricardo.github.io/arepa-run/cover.jpg">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="view"></canvas>
+<canvas id="over"></canvas>
 <div id="hud" hidden>
   <div class="stat"><small>Time</small><b id="time">45</b></div>
   <div class="stat"><small>Score</small><b id="score">0</b></div>
@@ -24,7 +28,7 @@
 <div id="toast" aria-live="polite"></div>
 <button id="nitro" hidden>Boost</button>
 <main id="menu">
-  <h1>Arepa Run</h1>
+  <h1><img src="logo.svg" alt="Arepa Run"></h1>
   <p id="lead">Pick up hot arepas. Deliver more than Tito before the clock runs out.</p>
   <dl id="result" hidden></dl>
   <div id="buttons">
@@ -33,13 +37,13 @@
     <button id="copy" class="quiet" hidden>Copy result</button>
   </div>
   <section id="garage" aria-label="Garage"><h2>Garage <span id="wallet"></span></h2><div id="rides"></div></section>
-  <ul id="help">
+  <details><summary>How to play</summary><ul id="help">
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to ride</li>
     <li><kbd>Space</kbd> to boost. Pass close to cars to refill it</li>
     <li>Lead the police into traffic to wreck them</li>
     <li><kbd>P</kbd> pause, <kbd>M</kbd> sound</li>
     <li>On a phone, hold a finger where you want to go</li>
-  </ul>
+  </ul></details>
   <p id="best"></p>
 </main>
 <section id="choice" role="dialog" aria-labelledby="choicetitle" hidden>
