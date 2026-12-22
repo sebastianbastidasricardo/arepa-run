@@ -1,11 +1,11 @@
 import { BLOCKS, CELL, POLICE, ROAD } from './config.js';
 import { createPlayer, updatePlayer } from './player.js';
-import { nextWaypoint } from './route.js';
+import { chase } from './cop-brain.js';
 import { baseStats } from './upgrades.js';
 import { gapTo } from './traffic.js';
 
 // Patrols that chase the player. Heat grows with time and crashes, and each full point is one star.
-export function createPolice(rng, city) {
+export function createPolice(rng, city, weights) {
   const po = { cops: [], heat: 0, hidden: 0, get stars() { return Math.min(5, Math.floor(po.heat)); } };
   let nextId = 1, wait = 0;
 
@@ -17,12 +17,6 @@ export function createPolice(rng, city) {
     const body = createPlayer(x, y);
     body.angle = Math.atan2(p.y - y, p.x - x);
     po.cops.push({ id: nextId++, body, stun: 0, hp: 2, stats: { ...baseStats(), accel: POLICE.accel + po.stars * POLICE.accelPerStar, drain: 0 } });
-  }
-
-  function aimAt(b, p) {
-    const soon = Math.min(0.5, Math.hypot(p.x - b.x, p.y - b.y) / 700), goal = { x: p.x + p.vx * soon, y: p.y + p.vy * soon };
-    const sameStreet = Math.abs(p.x - b.x) < 55 || Math.abs(p.y - b.y) < 55 || Math.hypot(p.x - b.x, p.y - b.y) < 150;
-    return sameStreet ? goal : nextWaypoint(b, p);
   }
 
   po.cool = (amount) => { po.heat = Math.max(0, po.heat - amount); po.hidden = 4; };
@@ -37,11 +31,10 @@ export function createPolice(rng, city) {
       const b = cop.body, far = Math.hypot(p.x - b.x, p.y - b.y);
       if (far > 1900 || (po.cops.length > POLICE.count[po.stars] && far > 800)) { po.cops = po.cops.filter((c) => c !== cop); continue; }
       cop.stun = Math.max(0, cop.stun - dt);
-      const way = aimAt(b, p), heading = Math.atan2(way.y - b.y, way.x - b.x);
-      const off = Math.abs(Math.atan2(Math.sin(heading - b.angle), Math.cos(heading - b.angle)));
       const lost = po.hidden > 0 || cop.stun > 0;
       b.boost = 1;
-      updatePlayer(b, { steer: 0, heading: lost ? null : heading, throttle: lost ? 0 : off > 1.3 && b.speed > 140 ? -1 : 1, boost: far > 520 && off < 0.2 }, city, dt, cop.stats, wet);
+      const input = lost ? { steer: 0, heading: null, throttle: 0, boost: false } : chase(weights, b, p, cars, po.cops.map((o) => o.body));
+      updatePlayer(b, input, city, dt, cop.stats, wet);
       for (const o of po.cops) if (o.id < cop.id) {
         const dx = b.x - o.body.x, dy = b.y - o.body.y, d = Math.hypot(dx, dy) || 1;
         if (d < 40) { b.x += (dx / d) * (40 - d) * 0.5; b.y += (dy / d) * (40 - d) * 0.5; }

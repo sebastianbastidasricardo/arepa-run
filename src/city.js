@@ -1,4 +1,5 @@
 import { BLOCKS, CELL, ROAD, SIDEWALK, SIZE } from './config.js';
+import { ZONES, zoneOf } from './zones.js';
 
 const PAINT = ['#c8553d', '#e09f3e', '#3d7ea6', '#7a5c99', '#4f8a5b', '#b56576', '#d9a08b', '#5b6fa8'];
 
@@ -8,7 +9,8 @@ export function buildCity(rng) {
   for (let j = 0; j < BLOCKS; j++) for (let i = 0; i < BLOCKS; i++) {
     const x = i * CELL + ROAD, y = j * CELL + ROAD, size = CELL - ROAD;
     const park = rng.next() < 0.16;
-    const block = { i, j, x, y, size, park, buildings: [], trees: [] };
+    const zone = zoneOf(i, j), look = ZONES[zone];
+    const block = { i, j, zone, x, y, size, park, buildings: [], trees: [] };
     if (park) {
       for (let k = 0; k < 7; k++) block.trees.push({ x: x + rng.range(25, size - 25), y: y + rng.range(25, size - 25), r: rng.range(13, 22) });
     } else {
@@ -20,6 +22,8 @@ export function buildCity(rng) {
         });
       }
     }
+    // Landscape choices reuse numbers already rolled, so a seed keeps its streets and orders.
+    for (const b of block.buildings) { b.kind = look.solids[b.lights % look.solids.length]; if (look.paint) b.color = look.paint[(b.lights >> 4) % look.paint.length]; b.roof = look.roof ?? b.color; b.sign = zone === 'town' || zone === 'coast'; }
     blocks.push(block);
   }
 

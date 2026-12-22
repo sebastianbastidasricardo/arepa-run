@@ -18,12 +18,13 @@ Built for the Ultimate AI Game Hackathon by PROYECT X.
 - A crash costs 2 seconds, resets the combo and damages the scooter. It smokes, then burns, then explodes.
 - **Police:** stars grow with time and crashes, up to five stars and six patrols. Lead them into traffic to wreck them for points.
 - **Power-ups:** super chili (smash through everything), black coffee (slow city), coin magnet, kitchen smoke (lose the police) and toolbox (repair).
-- **Coins** add score and buy scooters in the garage. Scooters only change the look, so scores stay fair.
+- **Coins** add score and buy vehicles in the garage: a cargo trike, dune buggy, street racer and food truck. Each one trades something, like speed for strength. An extra life for the next run costs 80 coins, and a rare one lies on the street.
+- **Landscapes:** the old town sits between a red canyon, a palm coast, cold highlands and a rain forest.
 - Each delivery adds traffic and shortens the time bonus, so every run ends.
 - Every third delivery you choose one of three upgrades.
 - After four deliveries it starts to rain now and then, and the streets get slippery.
 - Parks are shortcuts, but grass is slow.
-- **City of the day** gives everyone the same city and orders on the same date.
+- **City of the day** gives everyone the same city and orders on the same date, with the standard scooter and no bought life.
 
 ## Run it locally
 
@@ -32,8 +33,9 @@ You need Node 20 or newer. There is nothing to install.
 ```
 npm start        # then open http://localhost:5180
 npm test         # rules, city and traffic tests
-npm run balance  # a bot plays 20 cities and prints the results
-npm run train    # evolves the rival again (about 45 seconds)
+npm run balance       # a bot plays 20 cities with every vehicle and prints the results
+npm run train         # evolves the rival again (about 1 minute)
+npm run train:police  # evolves the police again (about 3 minutes)
 ```
 
 Add `?seed=20` to the address to play the same city again.
@@ -52,7 +54,7 @@ Tito's scooter is steered by a neural network with 10 inputs, 8 hidden units and
 
 - **What it sees:** the direction to its next corner, its speed and boost, and where the most threatening car will be 0.15, 0.4 and 0.75 seconds from now.
 - **What it decides:** how far to swerve, when to brake and when to boost. An ordinary route planner chooses the streets.
-- **How it learned:** `tools/train.js` lets 48 versions ride the real game, keeps the best 12 and repeats. A finished pickup or delivery is worth 1 point, and a crash costs 0.6.
+- **How it learned:** `tools/train.js` lets a crowd of versions ride the real game, keeps the best quarter and repeats. A finished pickup or delivery is worth 1 point, and a crash costs 0.6.
 
 Result on 60 cities that were not used in training, per minute of riding:
 
@@ -63,11 +65,28 @@ Result on 60 cities that were not used in training, per minute of riding:
 
 It crashes 44% less and is about as fast. The first attempt only tied with the route planner, because it saw where cars were, not where they were going. Training is random, so a new run gives slightly different numbers.
 
-In the game Tito gets 6% less acceleration than you and no upgrades. He was trained without police or power-ups, and the patrols only chase you. The patrols follow written rules, not a network.
+In the game Tito gets 6% less acceleration than you and no upgrades. He was trained without police or power-ups, and the patrols only chase you.
+
+### In the game: the police
+
+Every patrol is driven by a second network with 13 inputs, 10 hidden units and 3 outputs (173 weights).
+
+- **What it sees:** the direction and distance to you, how you move compared with it, its own speed, the nearest other patrol, and the same car predictions that Tito gets.
+- **What it decides:** how far ahead of you to aim, how much to swerve, and when to brake. Street routes and top speed are still written rules.
+- **How it learned:** each version chases a rider for a minute. A ram is worth 1 point, and a patrol lost in traffic costs 0.5. Half of the riders are careful and half are reckless.
+
+Result on 120 cities that were not used in training, per minute, against a rider who cannot be wrecked:
+
+| Police | Rams | Patrols lost in traffic |
+|---|---|---|
+| Written chase | 12.82 | 4.43 |
+| Trained network | 14.14 | 2.00 |
+
+It rams 10% more and loses 55% fewer patrols. The gain in training score was 2.53 points, with a standard error of 0.57. New weights are saved only when the gain is clear.
 
 ### In the workflow
 
-A bot plays 20 cities after each balance change, so the difficulty is measured and not guessed.
+A bot plays 20 cities with every vehicle after each balance change, so the difficulty is measured and not guessed. This showed that the first food truck was far too strong.
 
 ## How it is built
 
@@ -79,8 +98,9 @@ Plain JavaScript modules and Canvas 2D, with no engine, library, image or audio 
 | `src/game.js` | The rules. No canvas, sound or page access, so tests and the bot can run it |
 | `src/city.js`, `src/traffic.js`, `src/player.js` | City and collisions, cars, scooter handling |
 | `src/courier.js`, `src/upgrades.js` | Orders and crashes, shared by you and Tito; upgrades |
-| `src/police.js`, `src/loot.js`, `src/garage.js` | Patrols and stars; coins and power-ups; scooters |
-| `src/brain.js`, `src/route.js` | Tito's network and route planner |
+| `src/police.js`, `src/loot.js`, `src/garage.js` | Patrols and stars; Coins and power-ups; vehicles and extra life |
+| `src/brain.js`, `src/cop-brain.js`, `src/route.js` | Tito's network, the police network and the route planner |
+| `src/zones.js`, `src/scenery.js` | Landscapes; rocks, mountains, plants and vehicles |
 | `src/render.js`, `src/effects.js` | Drawing; fire, smoke, explosions and marks |
 | `src/audio.js`, `src/input.js` | Synthesised sound; keyboard and touch |
 | `src/main.js` | Connects everything and runs the rules at a fixed 60 steps per second |

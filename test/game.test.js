@@ -4,7 +4,8 @@ import { createGame } from '../src/game.js';
 import { makeRng } from '../src/rng.js';
 import { buildCity } from '../src/city.js';
 import { spawnCar, updateTraffic } from '../src/traffic.js';
-import { emptyGarage, pick } from '../src/garage.js';
+import { ZONES } from '../src/zones.js';
+import { buySpare, emptyGarage, pick, VEHICLES } from '../src/garage.js';
 import { PLAYER, RULES, SIZE, timeBonus } from '../src/config.js';
 
 const DT = 1 / 60;
@@ -129,6 +130,20 @@ test('coins, repair and smoke work', () => {
 test('the garage only sells what you can pay for', () => {
   const g = { ...emptyGarage(), coins: 100 };
   assert.equal(pick(g, 'gold'), null);
-  const b = pick(g, 'mango'); assert.deepEqual(b, { coins: 40, owned: ['salsa', 'mango'], ride: 'mango' });
+  const b = pick(g, 'mango'); assert.deepEqual(b, { coins: 40, owned: ['salsa', 'mango'], ride: 'mango', spare: 0 });
   assert.equal(pick(b, 'salsa').coins, 40);
+});
+
+test('an extra life saves you once', () => {
+  let back = 0; const g = createGame(5, (n) => { if (n === 'revive') back++; }, { lives: 1 });
+  const crash = () => { g.hp = 1; g.player.safe = 0; g.player.x = g.cars[0].x; g.player.y = g.cars[0].y; g.update(idle, DT); };
+  crash(); assert.equal(g.over, false); assert.equal(back, 1); assert.equal(g.hp, 60); assert.equal(g.lives, 0);
+  crash(); assert.equal(g.cause, 'wreck');
+  assert.equal(buySpare({ ...emptyGarage(), coins: 79 }), null); assert.equal(buySpare({ ...emptyGarage(), coins: 80 }).spare, 1);
+});
+
+test('every city has all the landscapes and vehicles change the ride', () => {
+  assert.equal(new Set(createGame(4).city.blocks.map((b) => b.zone)).size, Object.keys(ZONES).length);
+  const [scooter, , , racer] = VEHICLES.map((vehicle) => createGame(4, () => {}, { vehicle }).stats);
+  assert.ok(racer.accel > scooter.accel && racer.armor > scooter.armor);
 });

@@ -5,8 +5,11 @@ export const POWERS = {
   coffee: { name: 'Black coffee', text: 'The city slows down', seconds: 6, color: '#c98f5a' },
   magnet: { name: 'Coin magnet', text: 'Coins come to you', seconds: 10, color: '#ff6fb5' },
   smoke: { name: 'Kitchen smoke', text: 'The police lost you', seconds: 0, color: '#b9c4e6' },
+  life: { name: 'Spare engine', text: 'One extra life', seconds: 0, color: '#ff5d8f' },
   wrench: { name: 'Toolbox', text: 'Scooter repaired', seconds: 0, color: '#5ef0b0' },
 };
+
+const COMMON = Object.keys(POWERS).filter((k) => k !== 'life');
 
 // Coins lie in rows along the lanes. Power-ups appear near the player and expire.
 export function createLoot(rng) {
@@ -34,7 +37,7 @@ export function createLoot(rng) {
       nextItem = LOOT.itemEvery;
       for (let tries = 0; tries < 40; tries++) {
         const cross = rng.int(BLOCKS + 1) * CELL + ROAD / 2, along = rng.int(BLOCKS) * CELL + ROAD + 102, flat = rng.next() < 0.5;
-        const item = { x: flat ? along : cross, y: flat ? cross : along, kind: rng.pick(Object.keys(POWERS)), life: 20 };
+        const item = { x: flat ? along : cross, y: flat ? cross : along, kind: rng.next() < LOOT.lifeChance ? 'life' : rng.pick(COMMON), life: 20 };
         const d = Math.hypot(item.x - p.x, item.y - p.y);
         if (d > 260 && d < 760) { loot.items.push(item); break; }
       }

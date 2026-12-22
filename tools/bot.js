@@ -1,14 +1,20 @@
-// Balance check: a plain route follower plays 20 cities. Run: npm run balance
+// Balance check: a plain route follower that never dodges plays 20 cities with every vehicle. Run: npm run balance
 import { createGame } from '../src/game.js';
 import { think, WEIGHT_COUNT } from '../src/brain.js';
+import { VEHICLES } from '../src/garage.js';
 
-const plain = new Array(WEIGHT_COUNT).fill(0), runs = [];
-for (let seed = 1; seed <= 20; seed++) {
-  let crashes = 0; const g = createGame(seed, (n) => { if (n === 'crash') crashes++; });
-  while (!g.over && g.clock < 600) {
-    if (g.choice) g.choose(0);
-    g.update({ ...think(plain, g.player, g.order.target, g.cars), boost: true }, 1 / 60);
+const plain = new Array(WEIGHT_COUNT).fill(0), CITIES = 20, table = {};
+for (const vehicle of VEHICLES) {
+  const runs = [];
+  for (let seed = 1; seed <= CITIES; seed++) {
+    const g = createGame(seed, () => {}, { vehicle });
+    while (!g.over && g.clock < 600) {
+      if (g.choice) g.choose(0);
+      g.update({ ...think(plain, g.player, g.order.target, g.cars), boost: true }, 1 / 60);
+    }
+    runs.push(g);
   }
-  runs.push({ seed, seconds: Math.round(g.clock), deliveries: g.deliveries, tito: g.rival.deliveries, end: g.cause, score: g.score, coins: g.coins, stars: g.police.stars, takedowns: g.takedowns, crashes, close: g.nearMisses });
+  const mean = (f) => +(runs.reduce((a, g) => a + f(g), 0) / CITIES).toFixed(1), clocks = runs.map((g) => Math.round(g.clock));
+  table[vehicle.name] = { seconds: mean((g) => g.clock), shortest: Math.min(...clocks), longest: Math.max(...clocks), deliveries: mean((g) => g.deliveries), tito: mean((g) => g.rival.deliveries), score: Math.round(mean((g) => g.score)), coins: mean((g) => g.coins), stars: mean((g) => g.police.stars), takedowns: mean((g) => g.takedowns), wrecked: runs.filter((g) => g.cause === 'wreck').length };
 }
-console.table(runs);
+console.table(table);

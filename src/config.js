@@ -14,9 +14,9 @@ export const RULES = {
   rainFrom: 4, rainOn: 18, rainOff: 22, wetGrip: 0.38, rivalAccel: 0.94,
 };
 
-export const DAMAGE = { car: 14, ram: 9, wall: 3, wallSpeed: 280, heal: 10, wrench: 40, smoke: 55, fire: 28 };
+export const DAMAGE = { car: 14, ram: 9, wall: 3, wallSpeed: 280, heal: 10, wrench: 40, revive: 60, reviveSafe: 3, smoke: 55, fire: 28 };
 export const POLICE = { secondsPerStar: 24, count: [0, 1, 2, 3, 4, 6], accel: 0.86, accelPerStar: 0.035, respawn: 3.5, crashHeat: 0.3, smokeCool: 1.6 };
-export const LOOT = { rows: 46, perRow: 5, itemEvery: 9, coinScore: 5, takedown: 150, carSmash: 40 };
+export const LOOT = { rows: 46, perRow: 5, itemEvery: 9, lifeChance: 0.07, maxLives: 2, coinScore: 5, takedown: 150, carSmash: 40 };
 
 // Seconds earned for a delivery. Shrinks with the level so that every run ends.
 export const timeBonus = (distance, level) => Math.max(1, 3.4 - level * 0.16) + distance / (190 + level * 13);

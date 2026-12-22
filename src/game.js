@@ -6,23 +6,25 @@ import { gapTo, spawnCar, updateTraffic } from './traffic.js';
 import { createCourier } from './courier.js';
 import { baseStats, UPGRADES } from './upgrades.js';
 import { createPolice } from './police.js';
+import { COP_WEIGHTS } from './cop-weights.js';
 import { createLoot, POWERS } from './loot.js';
 import { think } from './brain.js';
 import { WEIGHTS } from './brain-weights.js';
 
 // Pure rules: no canvas, sound or DOM. emit(name, data) tells the outside what happened.
 // Training switches the extras off, so the network learns riding and nothing else.
-export function createGame(seed, emit = () => {}, { extras = true } = {}) {
+export function createGame(seed, emit = () => {}, { extras = true, copWeights = COP_WEIGHTS, vehicle = null, lives = 0 } = {}) {
   const rng = makeRng(seed), city = buildCity(rng), mid = 4 * CELL + ROAD / 2;
-  const you = createCourier(rng, city, mid, mid, baseStats()), player = you.body;
+  const stats = baseStats(); vehicle?.fit(stats);
+  const you = createCourier(rng, city, mid, mid, stats), player = you.body;
   // The rival has its own dice, so what it does never changes your orders.
   const rival = extras ? createCourier(makeRng(seed + 77), city, mid + CELL, mid, { ...baseStats(), accel: RULES.rivalAccel }) : null;
   const cars = Array.from({ length: TRAFFIC.start }, (_, id) => spawnCar(rng, id, player));
-  const police = extras ? createPolice(makeRng(seed + 131), city) : null, loot = extras ? createLoot(makeRng(seed + 211)) : null;
+  const police = extras ? createPolice(makeRng(seed + 131), city, copWeights) : null, loot = extras ? createLoot(makeRng(seed + 211)) : null;
   const g = {
     seed, city, player, rival, cars, stats: you.stats, taken: [], choice: null,
     time: RULES.startTime, clock: 0, score: 0, combo: 1, nearMisses: 0, over: false, rain: false,
-    police, loot, hp: 100, coins: 0, takedowns: 0, power: null, powerLeft: 0, cause: null,
+    police, loot, hp: 100, lives, coins: 0, takedowns: 0, power: null, powerLeft: 0, cause: null,
     get order() { return you.order; }, get deliveries() { return you.deliveries; },
   };
   let weather = 0;
@@ -32,7 +34,13 @@ export function createGame(seed, emit = () => {}, { extras = true } = {}) {
   function hurt(amount) {
     if (!extras) return;
     g.hp = Math.max(0, g.hp - amount * g.stats.armor);
-    if (g.hp === 0) end('wreck');
+    if (g.hp > 0) return;
+    if (g.lives > 0) revive(); else end('wreck');
+  }
+  function revive() {
+    g.lives--; g.hp = DAMAGE.revive; player.safe = DAMAGE.reviveSafe; player.boost = 1;
+    police.cool(1); for (const cop of police.cops) cop.stun = 2;
+    emit('explosion', { x: player.x, y: player.y, size: 1.5 }); emit('revive', g.lives);
   }
   function end(cause) {
     if (g.over) return;
@@ -42,6 +50,7 @@ export function createGame(seed, emit = () => {}, { extras = true } = {}) {
   }
   function takeItem(kind) {
     if (kind === 'wrench') g.hp = Math.min(100, g.hp + DAMAGE.wrench);
+    else if (kind === 'life') g.lives = Math.min(LOOT.maxLives, g.lives + 1);
     else if (kind === 'smoke') police.cool(POLICE.smokeCool);
     else { g.power = kind; g.powerLeft = POWERS[kind].seconds * g.stats.luck; }
     emit('power', kind);

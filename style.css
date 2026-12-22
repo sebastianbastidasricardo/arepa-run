@@ -30,7 +30,7 @@ dl { display:grid; grid-template-columns:1fr auto; gap:4px 20px; margin-top:16px
 #cards button { text-align:left; line-height:1.3; display:grid; gap:8px; align-content:start; min-height:132px }
 #cards span { font-size:16px; font-weight:500 }
 @media (max-width:620px) { #cards { grid-template-columns:min(330px,86vw) } #cards button { min-height:0 } .stat b { font-size:19px } .stat small { font-size:11px } #hud { gap:8px 11px; padding:10px; max-width:none } }
-.bar { grid-column:1/-1; display:grid; grid-template-columns:62px 1fr; align-items:center; font-size:13px }
+.bar { grid-column:1/-1; display:grid; grid-template-columns:86px 1fr; align-items:center; font-size:13px }
 .bar div { height:10px; border-radius:5px; background:#0009; overflow:hidden } .bar i { display:block; height:100%; transform-origin:left; background:var(--corn) }
 #hp { background:#5ef0b0 } #hp.mid { background:#ffb02e } #hp.low { background:var(--salsa) }
 #stars { grid-column:1/-1; font-size:25px; line-height:1; letter-spacing:3px } #stars i { font-style:normal; color:#fff3; transition:color .2s } #stars i.on { color:#ffd23f; text-shadow:0 0 12px #ffb000 }
@@ -39,5 +39,7 @@ dl { display:grid; grid-template-columns:1fr auto; gap:4px 20px; margin-top:16px
 #garage { margin-bottom:18px } #garage h2 { font-size:18px; margin-bottom:8px } #wallet { color:var(--corn); margin-left:8px }
 #rides { display:flex; flex-wrap:wrap; gap:7px } #rides button { font-size:14px; padding:9px 11px; background:#ffffff14; color:var(--ink); display:flex; align-items:center; gap:7px }
 #rides button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--corn) } #rides button:disabled { opacity:.5; cursor:default } #rides i { width:16px; height:16px; border-radius:50% }
-@media (max-width:620px) { .bar { font-size:11px; grid-template-columns:50px 1fr } #stars { font-size:19px } #menu { padding:22px } }
+@media (max-width:620px) { .bar { font-size:11px; grid-template-columns:72px 1fr } #stars { font-size:19px } #menu { padding:22px } }
 @media (prefers-reduced-motion:reduce) { #stars.hot i.on { animation:none } }
+#lives { font-style:normal; color:#ff5d8f }
+#rides { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) } #rides button { display:grid; grid-template-columns:16px 1fr; text-align:left; gap:2px 8px } #rides small { grid-column:2; font-size:12px; font-weight:400; opacity:.8 }

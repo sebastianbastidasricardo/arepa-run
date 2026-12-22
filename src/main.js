@@ -3,7 +3,8 @@ import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { POWERS } from './loot.js';
-import { emptyGarage, pick, SCOOTERS } from './garage.js';
+import { buySpare, emptyGarage, pick, SPARE_PRICE, VEHICLES } from './garage.js';
+import { ZONES, zoneAt } from './zones.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 1 / 60;
@@ -21,25 +22,30 @@ const best = {
 };
 const garage = {
   data: emptyGarage(),
-  load() { try { const g = JSON.parse(localStorage.getItem('arepa-run-garage')); if (Array.isArray(g?.owned) && Number.isFinite(g.coins)) garage.data = g; } catch { /* start with an empty garage */ } },
+  load() { try { const g = JSON.parse(localStorage.getItem('arepa-run-garage')); if (Array.isArray(g?.owned) && Number.isFinite(g.coins)) garage.data = { ...emptyGarage(), ...g }; } catch { /* start with an empty garage */ } },
   save(g) { garage.data = g; try { localStorage.setItem('arepa-run-garage', JSON.stringify(g)); } catch { /* not saved in a private window */ } },
-  get paint() { return SCOOTERS.find((s) => s.id === garage.data.ride) ?? SCOOTERS[0]; },
+  get vehicle() { return daily ? VEHICLES[0] : VEHICLES.find((v) => v.id === garage.data.ride) ?? VEHICLES[0]; },
   show() {
-    $('wallet').textContent = `${garage.data.coins} coins`;
-    $('rides').replaceChildren(...SCOOTERS.map((s) => {
-      const b = document.createElement('button'), dot = document.createElement('i'), owned = garage.data.owned.includes(s.id);
-      dot.style.background = s.scooter; b.append(dot, owned ? s.name : `${s.name}, ${s.price}`);
-      b.setAttribute('aria-pressed', String(garage.data.ride === s.id)); b.disabled = !owned && garage.data.coins < s.price;
-      b.addEventListener('click', () => { const g = pick(garage.data, s.id); if (g) { garage.save(g); garage.show(); } });
+    const { coins, owned, ride, spare } = garage.data;
+    const option = (color, title, text, pressed, disabled, next) => {
+      const b = document.createElement('button'), dot = document.createElement('i'), name = document.createElement('b'), note = document.createElement('small');
+      dot.style.background = color; name.textContent = title; note.textContent = text; b.append(dot, name, note);
+      b.setAttribute('aria-pressed', String(pressed)); b.disabled = disabled;
+      b.addEventListener('click', () => { const g = next(); if (g) { garage.save(g); garage.show(); } });
       return b;
-    }));
+    };
+    $('wallet').textContent = `${coins} coins`;
+    $('rides').replaceChildren(
+      ...VEHICLES.map((v) => { const mine = owned.includes(v.id); return option(v.paint, mine ? v.name : `${v.name}, ${v.price}`, v.text, ride === v.id, !mine && coins < v.price, () => pick(garage.data, v.id)); }),
+      option('#ff5d8f', spare ? 'Extra life ready' : `Extra life, ${SPARE_PRICE}`, 'For your next run', Boolean(spare), !spare && coins < SPARE_PRICE, () => buySpare(garage.data)),
+    );
   },
 };
 garage.load(); garage.show();
 
 const newSeed = () => (daily ? Number(today.replaceAll('-', '')) : params.has('seed') ? Number(params.get('seed')) || 1 : Math.floor(Math.random() * 1e9));
 
-let game = createGame(newSeed()), state = 'menu', last = performance.now(), pending = 0, freeze = 0, toastTimer;
+let game = createGame(newSeed()), state = 'menu', last = performance.now(), pending = 0, freeze = 0, zone = 'town', toastTimer;
 renderer.snap(game.player);
 
 function toast(text) {
@@ -60,6 +66,7 @@ function onEvent(name, data) {
   if (name === 'explosion') { fx.explode(data.x, data.y, data.size); renderer.shake(24 * data.size * Math.max(0.15, 1 - Math.hypot(data.x - p.x, data.y - p.y) / 900)); freeze = 0.05; }
   if (name === 'takedown') { toast('Police wrecked!'); fx.text(data.x, data.y, `+${data.points}`, '#6ea0ff'); }
   if (name === 'smash') fx.text(data.x, data.y, `+${data.points}`, '#ff9a4c');
+  if (name === 'revive') { toast('Extra life! Go, go, go!'); freeze = 0.15; }
   if (name === 'bump') renderer.shake(5);
   if (name === 'rain') toast(data ? 'Rain! The streets are slippery' : 'The rain stopped');
   if (name === 'rival' && data > game.deliveries) toast(`Tito leads with ${data}`);
@@ -91,7 +98,11 @@ function resume() {
 }
 function start(isDaily) {
   daily = isDaily;
-  game = createGame(newSeed(), onEvent); renderer.snap(game.player); $('result').hidden = true; pending = 0; resume();
+  // The city of the day gives everyone the same scooter and no bought life.
+  const lives = daily ? 0 : garage.data.spare;
+  game = createGame(newSeed(), onEvent, { vehicle: garage.vehicle, lives }); zone = 'town';
+  if (lives) garage.save({ ...garage.data, spare: 0 });
+  renderer.snap(game.player); $('result').hidden = true; pending = 0; resume();
 }
 function finish() {
   state = 'over';
@@ -106,7 +117,7 @@ function finish() {
   $('copy').hidden = false;
   const lead = you > tito ? `You beat Tito ${you} to ${tito}. He wants a rematch.` : you === tito ? `A draw, ${you} all. Settle it.` : `Tito won ${tito} to ${you}. He will not stop talking about it.`;
   const wreck = game.cause === 'wreck';
-  showMenu(you > tito ? 'You win!' : record ? 'New best!' : wreck ? 'Wrecked!' : 'Kitchen closed', wreck ? `Your scooter blew up. ${lead}` : lead, 'Ride again');
+  showMenu(you > tito ? 'You win!' : record ? 'New best!' : wreck ? 'Wrecked!' : 'Kitchen closed', wreck ? `Your ride blew up. ${lead}` : lead, 'Ride again');
 }
 function pause() {
   if (state !== 'playing') return;
@@ -137,6 +148,9 @@ function hud() {
   if ($('order').textContent !== text) $('order').textContent = text;
   $('boost').style.transform = `scaleX(${game.player.boost})`;
   $('hp').style.transform = `scaleX(${game.hp / 100})`; $('hp').className = game.hp < 28 ? 'low' : game.hp < 55 ? 'mid' : '';
+  if ($('lives').textContent.length !== game.lives) $('lives').textContent = '♥'.repeat(game.lives);
+  const here = zoneAt(game.player.x, game.player.y);
+  if (here !== zone) { zone = here; toast(ZONES[zone].name); }
   $('coins').textContent = game.coins;
   const stars = game.police.stars;
   if ($('stars').dataset.n !== String(stars)) { $('stars').dataset.n = stars; $('stars').setAttribute('aria-label', `Police level ${stars}`); [...$('stars').children].forEach((s, i) => s.classList.toggle('on', i < stars)); }
@@ -159,7 +173,7 @@ function frame(now) {
     hud();
   }
   audio.frame(state === 'playing' && !game.choice, game.player.speed, game.player.boosting, game.time < 10, siren());
-  renderer.draw(game, dt, state === 'playing', garage.paint);
+  renderer.draw(game, dt, state === 'playing', garage.vehicle);
   requestAnimationFrame(frame);
 }
 if (best.read()) $('best').textContent = `Best score: ${best.read()}`;
