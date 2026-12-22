@@ -9,6 +9,6 @@ for (let seed = 1; seed <= 20; seed++) {
     if (g.choice) g.choose(0);
     g.update({ ...think(plain, g.player, g.order.target, g.cars), boost: true }, 1 / 60);
   }
-  runs.push({ seed, seconds: Math.round(g.clock), deliveries: g.deliveries, tito: g.rival.deliveries, score: g.score, crashes, close: g.nearMisses });
+  runs.push({ seed, seconds: Math.round(g.clock), deliveries: g.deliveries, tito: g.rival.deliveries, end: g.cause, score: g.score, coins: g.coins, stars: g.police.stars, takedowns: g.takedowns, crashes, close: g.nearMisses });
 }
 console.table(runs);

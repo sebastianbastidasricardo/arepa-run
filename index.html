@@ -14,8 +14,12 @@
   <div class="stat"><small>Score</small><b id="score">0</b></div>
   <div class="stat"><small>Combo</small><b id="combo">x1</b></div>
   <div class="stat"><small>You / Tito</small><b id="race">0 / 0</b></div>
+  <div class="stat"><small>Coins</small><b id="coins">0</b></div>
+  <div id="stars" role="img" aria-label="Police level 0"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div>
   <div id="order" role="status"></div>
-  <div id="boostbar" aria-label="Boost"><i id="boost"></i></div>
+  <div class="bar"><span>Scooter</span><div><i id="hp"></i></div></div>
+  <div class="bar"><span>Boost</span><div><i id="boost"></i></div></div>
+  <div id="power" hidden></div>
 </div>
 <div id="toast" aria-live="polite"></div>
 <button id="nitro" hidden>Boost</button>
@@ -28,9 +32,11 @@
     <button id="daily" class="quiet">City of the day</button>
     <button id="copy" class="quiet" hidden>Copy result</button>
   </div>
+  <section id="garage" aria-label="Garage"><h2>Garage <span id="wallet"></span></h2><div id="rides"></div></section>
   <ul id="help">
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to ride</li>
     <li><kbd>Space</kbd> to boost. Pass close to cars to refill it</li>
+    <li>Lead the police into traffic to wreck them</li>
     <li><kbd>P</kbd> pause, <kbd>M</kbd> sound</li>
     <li>On a phone, hold a finger where you want to go</li>
   </ul>

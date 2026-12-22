@@ -1,10 +1,12 @@
-import { CELL, PLAYER, ROAD, RULES, TRAFFIC, timeBonus } from './config.js';
+import { CELL, DAMAGE, LOOT, PLAYER, POLICE, ROAD, RULES, TRAFFIC, timeBonus } from './config.js';
 import { makeRng } from './rng.js';
 import { buildCity } from './city.js';
 import { updatePlayer } from './player.js';
 import { gapTo, spawnCar, updateTraffic } from './traffic.js';
 import { createCourier } from './courier.js';
 import { baseStats, UPGRADES } from './upgrades.js';
+import { createPolice } from './police.js';
+import { createLoot, POWERS } from './loot.js';
 import { think } from './brain.js';
 import { WEIGHTS } from './brain-weights.js';
 
@@ -16,12 +18,57 @@ export function createGame(seed, emit = () => {}, { extras = true } = {}) {
   // The rival has its own dice, so what it does never changes your orders.
   const rival = extras ? createCourier(makeRng(seed + 77), city, mid + CELL, mid, { ...baseStats(), accel: RULES.rivalAccel }) : null;
   const cars = Array.from({ length: TRAFFIC.start }, (_, id) => spawnCar(rng, id, player));
+  const police = extras ? createPolice(makeRng(seed + 131), city) : null, loot = extras ? createLoot(makeRng(seed + 211)) : null;
   const g = {
     seed, city, player, rival, cars, stats: you.stats, taken: [], choice: null,
     time: RULES.startTime, clock: 0, score: 0, combo: 1, nearMisses: 0, over: false, rain: false,
+    police, loot, hp: 100, coins: 0, takedowns: 0, power: null, powerLeft: 0, cause: null,
     get order() { return you.order; }, get deliveries() { return you.deliveries; },
   };
   let weather = 0;
+
+  const has = (kind) => g.power === kind && g.powerLeft > 0;
+
+  function hurt(amount) {
+    if (!extras) return;
+    g.hp = Math.max(0, g.hp - amount * g.stats.armor);
+    if (g.hp === 0) end('wreck');
+  }
+  function end(cause) {
+    if (g.over) return;
+    g.over = true; g.choice = null; g.cause = cause;
+    if (cause === 'wreck') emit('explosion', { x: player.x, y: player.y, size: 1.6 });
+    emit('over', g);
+  }
+  function takeItem(kind) {
+    if (kind === 'wrench') g.hp = Math.min(100, g.hp + DAMAGE.wrench);
+    else if (kind === 'smoke') police.cool(POLICE.smokeCool);
+    else { g.power = kind; g.powerLeft = POWERS[kind].seconds * g.stats.luck; }
+    emit('power', kind);
+  }
+  function wreckCop(cop) {
+    const { x, y } = cop.body, close = Math.hypot(x - player.x, y - player.y) < 700;
+    police.remove(cop); emit('explosion', { x, y, size: 1.3 });
+    if (!close) return;
+    const points = LOOT.takedown * g.combo;
+    g.takedowns++; g.score += points; emit('takedown', { x, y, points });
+  }
+  function ram(cop) {
+    if (has('chili')) return wreckCop(cop);
+    if (player.safe > 0 || cop.stun > 0) return;
+    const b = cop.body, dx = player.x - b.x, dy = player.y - b.y, d = Math.hypot(dx, dy) || 1;
+    player.vx += (dx / d) * 210; player.vy += (dy / d) * 210; b.vx -= (dx / d) * 160; b.vy -= (dy / d) * 160;
+    player.safe = 1; cop.stun = 0.9; emit('ram', b); hurt(DAMAGE.ram);
+  }
+  // With the super chili active, cars in the way blow up and come back somewhere else.
+  function smashCars() {
+    cars.forEach((car, i) => {
+      if (gapTo(car, player.x, player.y) >= PLAYER.radius + 7) return;
+      const points = LOOT.carSmash * g.combo;
+      g.score += points; emit('explosion', { x: car.x, y: car.y, size: 1 }); emit('smash', { x: car.x, y: car.y, points });
+      cars[i] = spawnCar(rng, car.id, player);
+    });
+  }
 
   function offerUpgrades() {
     const pool = [...UPGRADES];
@@ -46,7 +93,7 @@ export function createGame(seed, emit = () => {}, { extras = true } = {}) {
     const bonus = timeBonus(done.distance, level) + g.stats.bonus, points = Math.round((100 + done.distance / 10) * g.combo);
     g.time = Math.min(RULES.maxTime, g.time + bonus);
     g.score += points; g.combo = Math.min(RULES.comboMax, g.combo + 1);
-    player.boost = Math.min(1, player.boost + 0.25);
+    player.boost = Math.min(1, player.boost + 0.25); g.hp = Math.min(100, g.hp + DAMAGE.heal);
     const wanted = Math.min(TRAFFIC.max, TRAFFIC.start + you.deliveries * TRAFFIC.perLevel);
     while (cars.length < wanted) cars.push(spawnCar(rng, cars.length, player));
     emit('deliver', { points, bonus });
@@ -81,17 +128,27 @@ export function createGame(seed, emit = () => {}, { extras = true } = {}) {
 
   g.update = (input, dt) => {
     if (g.over || g.choice) return;
-    g.clock += dt; g.time = Math.max(0, g.time - dt);
+    g.clock += dt; g.time = Math.max(0, g.time - (has('coffee') ? dt * 0.45 : dt));
     changeWeather(dt);
-    updateTraffic(cars, rng, dt);
+    g.powerLeft = Math.max(0, g.powerLeft - dt);
+    const slow = has('coffee') ? dt * 0.45 : dt; // coffee slows the city, not you
+    updateTraffic(cars, rng, slow);
     const impact = updatePlayer(player, input, city, dt, g.stats, g.rain);
     if (impact > 120) emit('bump', impact);
-    if (rival) rideRival(dt);
-    const hit = you.crash(cars);
-    if (hit) { hit.passed = 2; g.combo = 1; g.time = Math.max(0, g.time - g.stats.crash); emit('crash', g.stats.crash); }
+    if (impact > DAMAGE.wallSpeed && !has('chili')) hurt(DAMAGE.wall);
+    if (rival) rideRival(slow);
+    if (extras) {
+      police.update(slow, player, cars, g.rain, { onRam: ram, onWreck: wreckCop });
+      loot.update(dt, player, has('magnet'), (c) => { g.coins++; g.score += LOOT.coinScore * g.combo; emit('coin', c); }, takeItem);
+      if (has('chili')) smashCars();
+    }
+    if (g.over) return;
+    const hit = has('chili') ? null : you.crash(cars);
+    if (hit) { hit.passed = 2; g.combo = 1; g.time = Math.max(0, g.time - g.stats.crash); emit('crash', g.stats.crash); police?.warm(POLICE.crashHeat); hurt(DAMAGE.car); }
+    if (g.over) return;
     closePasses();
     deliver();
-    if (g.time === 0) { g.over = true; g.choice = null; emit('over', g); }
+    if (g.time === 0) end('time');
   };
   return g;
 }

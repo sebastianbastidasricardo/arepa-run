@@ -1,6 +1,6 @@
 # Arepa Run
 
-A night delivery game for the browser. Pick up hot arepas, cross the city on a scooter and deliver more than Tito, a rival driven by a small neural network, before the clock runs out. Passing close to cars refills your boost, so the risky line is also the fast one.
+A night delivery game for the browser. Pick up hot arepas, cross the city on a scooter and deliver more than Tito, a rival driven by a small neural network, before the clock runs out. The police want you off the road, and the longer you last, the more of them come. Passing close to cars refills your boost, so the risky line is also the fast one.
 
 **[Play it in your browser](https://sebastianbastidasricardo.github.io/arepa-run/)**
 
@@ -15,7 +15,10 @@ Built for the Ultimate AI Game Hackathon by PROYECT X.
 | Pause / sound | P / M | |
 
 - Every delivery adds time and raises the combo, up to x8.
-- A crash costs 4 seconds and resets the combo.
+- A crash costs 2 seconds, resets the combo and damages the scooter. It smokes, then burns, then explodes.
+- **Police:** stars grow with time and crashes, up to five stars and six patrols. Lead them into traffic to wreck them for points.
+- **Power-ups:** super chili (smash through everything), black coffee (slow city), coin magnet, kitchen smoke (lose the police) and toolbox (repair).
+- **Coins** add score and buy scooters in the garage. Scooters only change the look, so scores stay fair.
 - Each delivery adds traffic and shortens the time bonus, so every run ends.
 - Every third delivery you choose one of three upgrades.
 - After four deliveries it starts to rain now and then, and the streets get slippery.
@@ -60,7 +63,7 @@ Result on 60 cities that were not used in training, per minute of riding:
 
 It crashes 44% less and is about as fast. The first attempt only tied with the route planner, because it saw where cars were, not where they were going. Training is random, so a new run gives slightly different numbers.
 
-In the game Tito gets 6% less acceleration than you and no upgrades.
+In the game Tito gets 6% less acceleration than you and no upgrades. He was trained without police or power-ups, and the patrols only chase you. The patrols follow written rules, not a network.
 
 ### In the workflow
 
@@ -76,8 +79,10 @@ Plain JavaScript modules and Canvas 2D, with no engine, library, image or audio 
 | `src/game.js` | The rules. No canvas, sound or page access, so tests and the bot can run it |
 | `src/city.js`, `src/traffic.js`, `src/player.js` | City and collisions, cars, scooter handling |
 | `src/courier.js`, `src/upgrades.js` | Orders and crashes, shared by you and Tito; upgrades |
+| `src/police.js`, `src/loot.js`, `src/garage.js` | Patrols and stars; coins and power-ups; scooters |
 | `src/brain.js`, `src/route.js` | Tito's network and route planner |
-| `src/render.js`, `src/audio.js`, `src/input.js` | Drawing, synthesised sound, keyboard and touch |
+| `src/render.js`, `src/effects.js` | Drawing; fire, smoke, explosions and marks |
+| `src/audio.js`, `src/input.js` | Synthesised sound; keyboard and touch |
 | `src/main.js` | Connects everything and runs the rules at a fixed 60 steps per second |
 
 ## Rights

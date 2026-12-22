@@ -4,6 +4,7 @@ import { createGame } from '../src/game.js';
 import { makeRng } from '../src/rng.js';
 import { buildCity } from '../src/city.js';
 import { spawnCar, updateTraffic } from '../src/traffic.js';
+import { emptyGarage, pick } from '../src/garage.js';
 import { PLAYER, RULES, SIZE, timeBonus } from '../src/config.js';
 
 const DT = 1 / 60;
@@ -38,7 +39,7 @@ test('every stop is on a street and reachable', () => {
 test('the rider can never end up inside a building or outside the map', () => {
   const rng = makeRng(5), g = createGame(5);
   for (let i = 0; i < 60 * 120; i++) {
-    g.time = 50;
+    g.time = 50; g.hp = 100; if (g.choice) g.choose(0);
     g.update({ throttle: rng.next() < 0.9 ? 1 : -1, steer: rng.range(-1, 1), boost: rng.next() < 0.5, heading: null }, DT);
     const p = g.player, x = p.x, y = p.y;
     assert.ok(Number.isFinite(x) && x >= 0 && y >= 0 && x <= SIZE && y <= SIZE);
@@ -53,7 +54,7 @@ test('pickup then delivery scores, adds time and starts a new order', () => {
   const jump = () => { g.player.x = g.order.target.x; g.player.y = g.order.target.y; g.update(idle, DT); };
   jump(); assert.equal(g.order.phase, 'deliver');
   const before = g.time; jump();
-  assert.deepEqual(events, ['pickup', 'deliver']);
+  assert.deepEqual(events.filter((n) => n !== 'coin'), ['pickup', 'deliver']);
   assert.equal(g.order.phase, 'pickup'); assert.equal(g.deliveries, 1); assert.equal(g.combo, 2);
   assert.ok(g.score > 100 && g.time > before);
 });
@@ -62,7 +63,7 @@ test('a crash costs time and resets the combo, once', () => {
   const g = createGame(2); g.combo = 5; g.cars.length = 1;
   g.player.x = g.cars[0].x; g.player.y = g.cars[0].y;
   const before = g.time; g.update(idle, DT); g.update(idle, DT);
-  assert.equal(g.combo, 1);
+  assert.equal(g.combo, 1); assert.equal(g.hp, 86);
   assert.ok(Math.abs(before - g.time - RULES.crashPenalty) < 0.1);
 });
 
@@ -87,7 +88,7 @@ test('the trained rival delivers on its own and never changes your first order',
   let total = 0;
   for (const seed of [1, 2, 3, 4]) {
     const g = createGame(seed), first = structuredClone(g.order);
-    for (let i = 0; i < 60 * 60; i++) { g.time = 50; g.update(idle, DT); }
+    for (let i = 0; i < 60 * 60; i++) { g.time = 50; g.hp = 100; g.police.heat = 0; g.update(idle, DT); }
     assert.deepEqual(g.order, first);
     total += g.rival.deliveries;
   }
@@ -97,6 +98,37 @@ test('the trained rival delivers on its own and never changes your first order',
 test('rain starts after the first orders, lowers grip and stops again', () => {
   const seen = [], g = createGame(6, (n, d) => { if (n === 'rain') seen.push(d); }); g.cars.length = 0;
   while (g.deliveries < RULES.rainFrom) { if (g.choice) g.choose(0); g.player.x = g.order.target.x; g.player.y = g.order.target.y; g.update(idle, DT); }
-  for (let i = 0; i < 60 * 45; i++) { g.time = 50; g.update(idle, DT); }
+  for (let i = 0; i < 60 * 45; i++) { g.time = 50; g.hp = 100; g.update(idle, DT); }
   assert.deepEqual(seen.slice(0, 3), [true, false, true]);
+});
+
+test('police arrive with time, chase, and can wreck a parked rider', () => {
+  const g = createGame(8); let rams = 0, most = 0; g.cars.length = 0;
+  const h = createGame(8, (n) => { if (n === 'ram') rams++; }); h.cars.length = 0;
+  for (let i = 0; i < 60 * 125; i++) { g.time = h.time = 50; g.hp = 100; g.update(idle, DT); h.update(idle, DT); most = Math.max(most, g.police.cops.length); }
+  assert.equal(g.police.stars, 5); assert.equal(most, 6);
+  assert.ok(rams > 3); assert.equal(h.cause, 'wreck'); assert.equal(h.hp, 0);
+});
+
+test('the super chili destroys cars and patrols without hurting you', () => {
+  const booms = [], g = createGame(2, (n) => { if (n === 'explosion') booms.push(n); });
+  g.cars.length = 1; g.power = 'chili'; g.powerLeft = 5;
+  g.player.x = g.cars[0].x; g.player.y = g.cars[0].y; const id = g.cars[0].id;
+  g.update(idle, DT);
+  assert.equal(booms.length, 1); assert.equal(g.hp, 100); assert.equal(g.cars[0].id, id);
+  assert.ok(Math.hypot(g.cars[0].x - g.player.x, g.cars[0].y - g.player.y) > 400);
+});
+
+test('coins, repair and smoke work', () => {
+  const g = createGame(3); g.cars.length = 0;
+  const c = g.loot.coins[0]; g.player.x = c.x; g.player.y = c.y; g.update(idle, DT); assert.ok(g.coins >= 1);
+  g.hp = 30; g.loot.items.push({ x: g.player.x, y: g.player.y, kind: 'wrench', life: 9 }); g.update(idle, DT); assert.equal(g.hp, 70);
+  g.police.heat = 3; g.loot.items.push({ x: g.player.x, y: g.player.y, kind: 'smoke', life: 9 }); g.update(idle, DT); assert.ok(g.police.heat < 1.5);
+});
+
+test('the garage only sells what you can pay for', () => {
+  const g = { ...emptyGarage(), coins: 100 };
+  assert.equal(pick(g, 'gold'), null);
+  const b = pick(g, 'mango'); assert.deepEqual(b, { coins: 40, owned: ['salsa', 'mango'], ride: 'mango' });
+  assert.equal(pick(b, 'salsa').coins, 40);
 });
