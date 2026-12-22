@@ -5,7 +5,9 @@ export function createAudio() {
   function start() {
     if (ctx) return ctx.resume();
     ctx = new AudioContext();
-    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.5; 
+    const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.18; // explosions must not distort
+    const out = ctx.createGain(); out.gain.value = 0.7; master.connect(limit).connect(out).connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     engine = ctx.createOscillator(); engine.type = 'sawtooth';

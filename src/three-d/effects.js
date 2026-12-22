@@ -31,10 +31,11 @@ export function createEffects() {
       for (const m of marks) out.push(m.x, 0.5, m.y, m.r, m.r, m.r, 0.006, 0.005, 0.005, 0.8, 5 - 3);
       for (const [x, y, a] of skids) out.push(x, 0.6, y, 8, 2.6, a, 0.004, 0.004, 0.006, 0.55, 2);
       for (const p of parts) if (p.kind === 'smoke') { const t = p.age / p.life, s = p.size * (0.8 + t * 1.9), c = p.color; out.push(p.x, p.h, p.y, s, s, p.spin + t, c * light[0], c * light[1], c * light[2], (1 - t) * 0.6, 1); }
-      for (const r of rings) { const t = r.age / 0.6, s = (24 + 190 * Math.sqrt(t)) * r.size; out.push(r.x, 3, r.y, s, s, 0, 2.6, 1.3, 0.5, (1 - t) * 0.9, 3); if (t < 0.35) out.push(r.x, 30, r.y, 190 * r.size, 190 * r.size, 0, 5, 3.4, 1.7, 1 - t / 0.35, 0); }
+      const share = 1 / Math.max(1, rings.length) ** 0.7; // several blasts at once must not hide the street
+      for (const r of rings) { const t = r.age / 0.6, s = (24 + 190 * Math.sqrt(t)) * r.size; out.push(r.x, 3, r.y, s, s, 0, 2.6, 1.3, 0.5, (1 - t) * 0.9, 3); if (t < 0.35) out.push(r.x, 30, r.y, 130 * r.size, 130 * r.size, 0, 2.6, 1.5, 0.6, (1 - t / 0.35) * share, 0); }
       for (const p of parts) {
         const t = p.age / p.life;
-        if (p.kind === 'fire') { const s = p.size * (1.2 + t * 1.1), k = (1 - t) ** 1.3; out.push(p.x, p.h, p.y, s, s, p.spin + t * 2, 5 * k + 0.4, 2.5 * k * k + 0.05, 0.9 * k ** 3, k, 0); }
+        if (p.kind === 'fire') { const s = p.size * (1.2 + t * 1.1), k = (1 - t) ** 1.3; out.push(p.x, p.h, p.y, s, s, p.spin + t * 2, 2.6 * k + 0.3, 1.15 * k * k + 0.04, 0.3 * k ** 3, k * 0.6, 0); }
         else if (p.kind !== 'smoke') out.push(p.x, p.h, p.y, p.size, p.size, 0, ...p.color, 1 - t * t, 5);
       }
     },

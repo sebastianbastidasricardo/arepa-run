@@ -49,7 +49,7 @@ export function createRenderer3D(canvas, over) {
     if (g.cause !== 'wreck') spot(p, p.angle, 6.5, 470);
     if (g.heli.on) { const { light } = g.heli, d = unit([light.x - g.heli.x, -HELI.height, light.y - g.heli.y]), far = Math.hypot(light.x - g.heli.x, HELI.height, light.y - g.heli.y); list.push([g.heli.x, HELI.height, g.heli.y, far * 3, [8, 7.4, 5.6], [...d, Math.cos(Math.atan(HELI.lightRadius / far)) - 0.03]]); }
     for (const f of g.heli.flares) bulb(f.x, f.y, 30 + f.left * 90, 240, [6, 1, 0.3]);
-    for (const r of fx.rings) bulb(r.x, r.y, 45, 420 * r.size, [9, 4.6, 1.7].map((v) => v * (1 - r.age / 0.6)));
+    for (const r of fx.rings) bulb(r.x, r.y, 45, 360 * r.size, [4.2, 2, 0.7].map((v) => (v * (1 - r.age / 0.6)) / fx.rings.length ** 0.7));
     if (g.power === 'chili' && g.powerLeft > 0) bulb(p.x, p.y, 30, 260, [4.5, 1.4, 0.3]); else if (g.hp < DAMAGE.fire || p.boosting) bulb(p.x, p.y, 26, 170, [2.6 + Math.sin(t * 31) * 0.6, 1.1, 0.25]);
     for (const q of g.police.cops) if (near(q.body.x, q.body.y)) { const flip = Math.floor(t * 9 + q.id) % 2; bulb(q.body.x, q.body.y, 30, 300, flip ? [4.6, 0.25, 0.4] : [0.3, 0.8, 5.2]); }
     if (near(g.order.target.x, g.order.target.y)) bulb(g.order.target.x, g.order.target.y, 30, 190, g.order.phase === 'pickup' ? [2.6, 1.6, 0.3] : [0.4, 2.5, 1.4]);

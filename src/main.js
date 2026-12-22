@@ -194,5 +194,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 if (best.read()) $('best').textContent = `Best score: ${best.read()}`;
-if (params.has('debug')) window.arepaRun = { renderer, garage, get game() { return game; }, get state() { return state; } };
+if (params.has('debug')) window.arepaRun = { renderer, garage, audio, get game() { return game; }, get state() { return state; } };
 requestAnimationFrame(frame);
