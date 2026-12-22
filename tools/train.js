@@ -25,7 +25,7 @@ function hunt(weights, seed) {
   const g = createGame(seed, (n) => { if (n === 'ram') rams++; if (n === 'explosion') lost++; }, { copWeights: weights });
   const rider = seed % 2 ? plain : WEIGHTS, heat = 2.5 + (seed >> 1) % 4;
   for (let i = 0; i < 3600; i++) {
-    g.time = 50; g.hp = 100; g.police.heat = heat; g.loot.items.length = 0;
+    g.time = 50; g.hp = 100; g.police.heat = heat; g.loot.items.length = 0; g.heli.flares.length = 0; // flares would hide what the patrols learn
     if (g.choice) g.choose(0);
     const input = think(rider, g.player, g.order.target, g.cars);
     g.update(seed % 2 ? { ...input, boost: true } : input, DT);
