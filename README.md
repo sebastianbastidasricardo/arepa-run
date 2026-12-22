@@ -19,6 +19,8 @@ Built for the Ultimate AI Game Hackathon by PROYECT X.
 - Every delivery adds time and raises the combo, up to x8.
 - A crash costs 2 seconds, resets the combo and damages the scooter. It smokes, then burns, then explodes.
 - **Police:** stars grow with time and crashes, up to five stars and six patrols. Lead them into traffic to wreck them for points.
+- **Helicopter:** it arrives at four stars. Stay in its light and it drops a flare where you are heading. The flare also wrecks patrols, so you can use it against them.
+- **Missions:** one short goal at a time, like delivering twice without a crash. Each one pays 15 coins, 200 points and 4 seconds.
 - **Power-ups:** super chili (smash through everything), black coffee (slow city), coin magnet, kitchen smoke (lose the police) and toolbox (repair).
 - **Coins** add score and buy vehicles in the garage: a cargo trike, dune buggy, street racer and food truck. Each one trades something, like speed for strength. An extra life for the next run costs 80 coins, and a rare one lies on the street.
 - **Landscapes:** the old town sits between a red canyon, a palm coast, cold highlands and a rain forest.
@@ -105,6 +107,7 @@ Each frame has four steps: a shadow map from the sun or moon; the city with stre
 | `src/game.js` | The rules. No canvas, sound or page access, so tests and the bot can run it |
 | `src/city.js`, `src/traffic.js`, `src/player.js` | City and collisions, cars, scooter handling |
 | `src/courier.js`, `src/upgrades.js` | Orders and crashes, shared by you and Tito; upgrades |
+| `src/helicopter.js`, `src/missions.js` | Search light and flares; short goals and rewards |
 | `src/police.js`, `src/loot.js`, `src/garage.js` | Patrols and stars; Coins and power-ups; vehicles and extra life |
 | `src/brain.js`, `src/cop-brain.js`, `src/route.js` | Tito's network, the police network and the route planner |
 | `src/zones.js` | Landscapes |

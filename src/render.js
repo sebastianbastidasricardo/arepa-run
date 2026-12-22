@@ -245,6 +245,8 @@ export function createRenderer(canvas) {
       for (const k of g.loot.coins) if (near(k.x, k.y, 12)) coin(k, t);
       for (const i of g.loot.items) if (near(i.x, i.y, 60)) item(i, t);
       for (const o of g.cars) if (near(o.x, o.y)) car(o);
+      if (g.heli.on) { const { light } = g.heli; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.6; glow('#fff2b8', light.x, light.y, 130); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.strokeStyle = '#fff6c8'; c.lineWidth = 2; c.beginPath(); c.arc(light.x, light.y, 72, 0, 7); c.stroke(); }
+      for (const f of g.heli.flares) { c.strokeStyle = '#ff4022'; c.lineWidth = 5; c.beginPath(); c.arc(f.x, f.y, 78, 0, 7); c.stroke(); c.lineWidth = 3; c.beginPath(); c.arc(f.x, f.y, Math.max(1, 78 * (1 - f.left / 1.15)), 0, 7); c.stroke(); }
       for (const q of g.police.cops) if (near(q.body.x, q.body.y)) patrol(q, t);
       const r = g.rival.body;
       if (near(r.x, r.y)) { rider(r, g.rival.order.phase === 'deliver', t, TITO); }
@@ -260,6 +262,7 @@ export function createRenderer(canvas) {
       for (const b of lit) for (const [x, y] of corners(b)) { c.fillStyle = '#1a2040'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.fillStyle = '#ffe2a6'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); }
       const tall = seen.flatMap((b) => b.buildings).map((b) => ({ b, d: Math.hypot(b.x + b.w / 2 - cam.x, b.y + b.h / 2 - cam.y) })).sort((a, b) => b.d - a.d);
       for (const { b } of tall) if (b.kind === 'house') building(b, g.rain, t); else solid(c, cam, b);
+      if (g.heli.on) { const { x, y, angle } = g.heli; c.save(); c.translate(x, y); c.rotate(angle); c.fillStyle = '#1b2a5c'; c.beginPath(); c.ellipse(0, 0, 34, 15, 0, 0, 7); c.fill(); c.fillRect(-72, -4, 50, 8); c.rotate(t * 25); c.fillStyle = '#dfe6ff90'; c.fillRect(-62, -3, 124, 6); c.fillRect(-3, -62, 6, 124); c.restore(); }
       fx.drawAir(c, dt); fx.drawTexts(c, dt);
 
       c.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -7,7 +7,7 @@ import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { POWERS } from './loot.js';
 import { buySpare, emptyGarage, pick, SPARE_PRICE, VEHICLES } from './garage.js';
-import { ZONES, zoneAt } from './zones.js';
+import { ZONES } from './zones.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 1 / 60;
@@ -59,7 +59,7 @@ function playDemo() {
   game.update(think(WEIGHTS, game.player, game.order.target, game.cars), STEP);
 }
 
-let game = newDemo(), state = 'menu', last = performance.now(), pending = 0, freeze = 0, zone = 'town', toastTimer;
+let game = newDemo(), state = 'menu', last = performance.now(), pending = 0, freeze = 0, toastTimer;
 renderer.snap(game.player);
 
 function toast(text) {
@@ -81,6 +81,9 @@ function onEvent(name, data) {
   if (name === 'takedown') { toast('Police wrecked!'); fx.text(data.x, data.y, `+${data.points}`, '#6ea0ff'); }
   if (name === 'smash') fx.text(data.x, data.y, `+${data.points}`, '#ff9a4c');
   if (name === 'revive') { toast('Extra life! Go, go, go!'); freeze = 0.15; }
+  if (name === 'mission') { toast(`Mission done! +${data.prize.coins} coins, +${data.prize.seconds} s`); fx.burst(p.x, p.y, '#6fe0ff', 46); }
+  if (name === 'heli') toast('Helicopter! Stay out of the light');
+  if (name === 'zone') toast(ZONES[data].name);
   if (name === 'bump') renderer.shake(5);
   if (name === 'rain') toast(data ? 'Rain! The streets are slippery' : 'The rain stopped');
   if (name === 'rival' && data > game.deliveries) toast(`Tito leads with ${data}`);
@@ -114,7 +117,7 @@ function start(isDaily) {
   daily = isDaily;
   // The city of the day gives everyone the same scooter and no bought life.
   const lives = daily ? 0 : garage.data.spare;
-  game = createGame(newSeed(), onEvent, { vehicle: garage.vehicle, lives }); zone = 'town';
+  game = createGame(newSeed(), onEvent, { vehicle: garage.vehicle, lives });
   if (lives) garage.save({ ...garage.data, spare: 0 });
   renderer.snap(game.player); $('result').hidden = true; pending = 0; resume();
 }
@@ -124,7 +127,7 @@ function finish() {
   if (record) best.save(game.score);
   garage.save({ ...garage.data, coins: garage.data.coins + game.coins });
   const you = game.deliveries, tito = game.rival.deliveries;
-  const rows = [['Score', game.score], ['Your deliveries', you], ['Tito’s deliveries', tito], ['Police wrecked', game.takedowns], ['Coins', game.coins]];
+  const rows = [['Score', game.score], ['Your deliveries', you], ['Tito’s deliveries', tito], ['Police wrecked', game.takedowns], ['Missions', game.missions.done], ['Coins', game.coins]];
   $('result').replaceChildren(...rows.flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
   $('result').hidden = false;
   $('best').textContent = `${daily ? 'Best today' : 'Best score'}: ${best.read()}`;
@@ -163,8 +166,8 @@ function hud() {
   $('boost').style.transform = `scaleX(${game.player.boost})`;
   $('hp').style.transform = `scaleX(${game.hp / 100})`; $('hp').className = game.hp < 28 ? 'low' : game.hp < 55 ? 'mid' : '';
   if ($('lives').textContent.length !== game.lives) $('lives').textContent = '♥'.repeat(game.lives);
-  const here = zoneAt(game.player.x, game.player.y);
-  if (here !== zone) { zone = here; toast(ZONES[zone].name); }
+  const { now, count } = game.missions, task = `${now.text}${now.goal > 1 ? ` ${count}/${now.goal}` : ''}`;
+  if ($('mission').textContent !== task) $('mission').textContent = task;
   $('coins').textContent = game.coins;
   const stars = game.police.stars;
   if ($('stars').dataset.n !== String(stars)) { $('stars').dataset.n = stars; $('stars').setAttribute('aria-label', `Police level ${stars}`); [...$('stars').children].forEach((s, i) => s.classList.toggle('on', i < stars)); }
@@ -186,7 +189,7 @@ function frame(now) {
     while (pending >= STEP && state === 'playing') { game.update(input.read(), STEP); pending -= STEP; }
     hud();
   } else if (state === 'menu') { pending += dt; while (pending >= STEP) { playDemo(); pending -= STEP; } }
-  audio.frame(state === 'playing' && !game.choice, game.player.speed, game.player.boosting, game.time < 10, siren());
+  audio.frame(state === 'playing' && !game.choice, game.player.speed, game.player.boosting, game.time < 10, siren(), game.heli.on ? Math.max(0, 1 - Math.hypot(game.heli.x - game.player.x, game.heli.y - game.player.y) / 900) : 0);
   renderer.draw(game, dt, state === 'playing', garage.vehicle);
   requestAnimationFrame(frame);
 }

@@ -46,3 +46,4 @@ dl { display:grid; grid-template-columns:1fr auto; gap:4px 20px; margin-top:16px
 h1 img { display:block; width:min(330px,74vw) }
 summary { cursor:pointer; font-weight:700; margin-bottom:10px } summary:focus-visible { outline:3px solid var(--ink); outline-offset:3px }
 #over { pointer-events:auto }
+#mission { grid-column:1/-1; color:#8fe6ff; font-weight:700; font-size:15px } #mission::before { content:'Mission: ' }

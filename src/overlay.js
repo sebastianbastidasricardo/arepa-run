@@ -64,6 +64,7 @@ export function drawOverlay(c, w, h, g, t, still, at) {
   const dot = (q, color, r) => { c.fillStyle = color; c.beginPath(); c.arc(x + q.x * k, y + q.y * k, r, 0, 7); c.fill(); };
   const color = g.order.phase === 'pickup' ? '#ffc531' : '#5ef0b0';
   for (const i of g.loot.items) dot(i, '#ffffff', 3);
+  if (g.heli.on) { c.strokeStyle = '#fff6c8'; c.lineWidth = 1.5; c.beginPath(); c.arc(x + g.heli.light.x * k, y + g.heli.light.y * k, 5, 0, 7); c.stroke(); dot(g.heli, '#ffffff', 2.5); }
   for (const q of g.police.cops) dot(q.body, Math.floor(t * 6) % 2 ? '#ff2d4a' : '#4a86ff', 3.5);
   dot(g.rival.body, '#c792ff', 4); dot(o, color, 5); dot(p, '#ff5a3c', 4.5);
   if (Math.hypot(o.x - p.x, o.y - p.y) > 150) {

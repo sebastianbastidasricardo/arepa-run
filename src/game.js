@@ -1,4 +1,4 @@
-import { CELL, DAMAGE, LOOT, PLAYER, POLICE, ROAD, RULES, TRAFFIC, timeBonus } from './config.js';
+import { CELL, DAMAGE, HELI, LOOT, PLAYER, POLICE, ROAD, RULES, TRAFFIC, timeBonus } from './config.js';
 import { makeRng } from './rng.js';
 import { buildCity } from './city.js';
 import { updatePlayer } from './player.js';
@@ -7,13 +7,16 @@ import { createCourier } from './courier.js';
 import { baseStats, UPGRADES } from './upgrades.js';
 import { createPolice } from './police.js';
 import { COP_WEIGHTS } from './cop-weights.js';
+import { createHelicopter } from './helicopter.js';
+import { createMissions } from './missions.js';
+import { zoneAt } from './zones.js';
 import { createLoot, POWERS } from './loot.js';
 import { think } from './brain.js';
 import { WEIGHTS } from './brain-weights.js';
 
 // Pure rules: no canvas, sound or DOM. emit(name, data) tells the outside what happened.
 // Training switches the extras off, so the network learns riding and nothing else.
-export function createGame(seed, emit = () => {}, { extras = true, copWeights = COP_WEIGHTS, vehicle = null, lives = 0 } = {}) {
+export function createGame(seed, listener = () => {}, { extras = true, copWeights = COP_WEIGHTS, vehicle = null, lives = 0 } = {}) {
   const rng = makeRng(seed), city = buildCity(rng), mid = 4 * CELL + ROAD / 2;
   const stats = baseStats(); vehicle?.fit(stats);
   const you = createCourier(rng, city, mid, mid, stats), player = you.body;
@@ -21,10 +24,12 @@ export function createGame(seed, emit = () => {}, { extras = true, copWeights = 
   const rival = extras ? createCourier(makeRng(seed + 77), city, mid + CELL, mid, { ...baseStats(), accel: RULES.rivalAccel }) : null;
   const cars = Array.from({ length: TRAFFIC.start }, (_, id) => spawnCar(rng, id, player));
   const police = extras ? createPolice(makeRng(seed + 131), city, copWeights) : null, loot = extras ? createLoot(makeRng(seed + 211)) : null;
+  const missions = extras ? createMissions(makeRng(seed + 307), finishMission) : null, heli = extras ? createHelicopter() : null;
+  const emit = (name, data) => { listener(name, data); missions?.hear(name, data); };
   const g = {
     seed, city, player, rival, cars, stats: you.stats, taken: [], choice: null,
     time: RULES.startTime, clock: 0, score: 0, combo: 1, nearMisses: 0, over: false, rain: false,
-    police, loot, hp: 100, lives, coins: 0, takedowns: 0, power: null, powerLeft: 0, cause: null,
+    police, heli, missions, zone: 'town', loot, hp: 100, lives, coins: 0, takedowns: 0, power: null, powerLeft: 0, cause: null,
     get order() { return you.order; }, get deliveries() { return you.deliveries; },
   };
   let weather = 0;
@@ -36,6 +41,18 @@ export function createGame(seed, emit = () => {}, { extras = true, copWeights = 
     g.hp = Math.max(0, g.hp - amount * g.stats.armor);
     if (g.hp > 0) return;
     if (g.lives > 0) revive(); else end('wreck');
+  }
+  function finishMission(mission, prize) {
+    g.coins += prize.coins; g.score += prize.score; g.time = Math.min(RULES.maxTime, g.time + prize.seconds);
+    listener('mission', { mission, prize });
+  }
+  // A flare hurts whoever is under it: the player, patrols and traffic.
+  function flare({ x, y }) {
+    const hitBy = (b) => Math.hypot(b.x - x, b.y - y) < HELI.blast;
+    emit('explosion', { x, y, size: 1.2 });
+    for (const cop of [...police.cops]) if (hitBy(cop.body)) wreckCop(cop);
+    cars.forEach((car, i) => { if (hitBy(car)) { emit('explosion', { x: car.x, y: car.y, size: 0.8 }); cars[i] = spawnCar(rng, car.id, player); } });
+    if (hitBy(player) && player.safe === 0 && !has('chili')) { player.safe = 1; g.combo = 1; hurt(HELI.damage); }
   }
   function revive() {
     g.lives--; g.hp = DAMAGE.revive; player.safe = DAMAGE.reviveSafe; player.boost = 1;
@@ -148,6 +165,9 @@ export function createGame(seed, emit = () => {}, { extras = true, copWeights = 
     if (rival) rideRival(slow);
     if (extras) {
       police.update(slow, player, cars, g.rain, { onRam: ram, onWreck: wreckCop });
+      heli.update(slow, player, police.stars, police.hidden > 0, { onArrive: () => emit('heli'), onFlare: flare });
+      const zone = zoneAt(player.x, player.y);
+      if (zone !== g.zone) { g.zone = zone; emit('zone', zone); }
       loot.update(dt, player, has('magnet'), (c) => { g.coins++; g.score += LOOT.coinScore * g.combo; emit('coin', c); }, takeItem);
       if (has('chili')) smashCars();
     }

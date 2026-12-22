@@ -1,6 +1,6 @@
 // All sound is synthesised here. There are no audio files.
 export function createAudio() {
-  let ctx, master, engine, engineGain, siren, sirenGain, noise, step = 0, nextStep = 0, muted = false;
+  let ctx, master, engine, engineGain, siren, sirenGain, rotorGain, noise, step = 0, nextStep = 0, muted = false;
 
   function start() {
     if (ctx) return ctx.resume();
@@ -15,6 +15,9 @@ export function createAudio() {
     siren = ctx.createOscillator(); siren.type = 'triangle'; siren.frequency.value = 700;
     const wail = ctx.createOscillator(), depth = ctx.createGain(); wail.frequency.value = 0.55; depth.gain.value = 260; wail.connect(depth).connect(siren.frequency); wail.start();
     sirenGain = ctx.createGain(); sirenGain.gain.value = 0; siren.connect(sirenGain).connect(master); siren.start();
+    const blades = ctx.createBufferSource(), low = ctx.createBiquadFilter(), chop = ctx.createGain(), beat = ctx.createOscillator(), swing = ctx.createGain();
+    blades.buffer = noise; blades.loop = true; low.type = 'lowpass'; low.frequency.value = 260; beat.frequency.value = 12; swing.gain.value = 0.5; chop.gain.value = 0.5; beat.connect(swing).connect(chop.gain); beat.start();
+    rotorGain = ctx.createGain(); rotorGain.gain.value = 0; blades.connect(low).connect(chop).connect(rotorGain).connect(master); blades.start();
     nextStep = ctx.currentTime + 0.1;
   }
 
@@ -50,11 +53,12 @@ export function createAudio() {
   return {
     start,
     toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; return muted; },
-    frame(playing, speed, boosting, hurry, danger = 0) {
+    frame(playing, speed, boosting, hurry, danger = 0, rotor = 0) {
       if (!ctx) return;
       engine.frequency.setTargetAtTime(48 + speed * 0.24 + (boosting ? 40 : 0), ctx.currentTime, 0.05);
       engineGain.gain.setTargetAtTime(playing ? 0.07 + speed / 6000 : 0, ctx.currentTime, 0.05);
       sirenGain.gain.setTargetAtTime(playing ? danger * 0.09 : 0, ctx.currentTime, 0.15);
+      rotorGain.gain.setTargetAtTime(playing ? rotor * 1.1 : 0, ctx.currentTime, 0.2);
       if (playing) schedule(hurry);
     },
     play(name) {
@@ -67,6 +71,7 @@ export function createAudio() {
       if (name === 'power') [440, 660, 880, 1320].forEach((f, i) => tone(f, t + i * 0.05, 0.16, 0.22, 'square'));
       if (name === 'explosion') { hit(t, 0.9, 1.6, 130); hit(t, 0.35, 0.9, 900); tone(120, t, 0.7, 0.8, 'sine', 28); }
       if (name === 'ram') { hit(t, 0.25, 0.9, 520); tone(150, t, 0.2, 0.4, 'sawtooth', 60); }
+      if (name === 'mission') [659, 784, 988, 1319].forEach((f, i) => tone(f, t + i * 0.09, 0.3, 0.26));
       if (name === 'nearmiss') hit(t, 0.22, 0.4, 1500);
       if (name === 'crash') { hit(t, 0.45, 1, 380); tone(190, t, 0.4, 0.5, 'sawtooth', 45); }
       if (name === 'bump') hit(t, 0.12, 0.5, 260);

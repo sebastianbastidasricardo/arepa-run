@@ -1,10 +1,10 @@
-import { CELL, DAMAGE, SIZE } from '../config.js';
+import { DAMAGE, HELI, SIZE } from '../config.js';
 import { DIRS } from '../traffic.js';
 import { POWERS } from '../loot.js';
 import { drawOverlay, drawTexts } from '../overlay.js';
-import { createGL, lookAt, mul, ortho, perspective } from './gl.js';
+import { createGL, lookAt, mul, ortho, perspective, unit } from './gl.js';
 import { blurFS, finalFS, MAX_LIGHTS, screenVS, shadowFS, shadowVS, solidFS, solidVS, spriteFS, spriteVS } from './shaders.js';
-import { arepa, buildScene, car, M, rgb, vehicle, WORDS } from './models.js';
+import { arepa, buildScene, car, helicopter, M, rgb, vehicle, WORDS } from './models.js';
 import { createEffects } from './effects.js';
 import { skyAt } from './sky.js';
 
@@ -46,7 +46,9 @@ export function createRenderer3D(canvas, over) {
     const list = [], p = g.player, near = (x, y, r = 850) => Math.hypot(x - cam.x, y - cam.y) < r, dusk = 0.35 + night * 0.65;
     const spot = (b, a, power, r) => list.push([b.x + Math.cos(a) * 20, 17, b.y + Math.sin(a) * 20, r, [1, 0.86, 0.6].map((v) => v * power * dusk), [Math.cos(a) * 0.985, -0.17, Math.sin(a) * 0.985, 0.8]]);
     const bulb = (x, y, up, r, color) => list.push([x, up, y, r, color, [0, 0, 0, -2]]);
-    if (g.cause !== 'wreck') spot(p, p.angle, 9, 470);
+    if (g.cause !== 'wreck') spot(p, p.angle, 6.5, 470);
+    if (g.heli.on) { const { light } = g.heli, d = unit([light.x - g.heli.x, -HELI.height, light.y - g.heli.y]), far = Math.hypot(light.x - g.heli.x, HELI.height, light.y - g.heli.y); list.push([g.heli.x, HELI.height, g.heli.y, far * 3, [8, 7.4, 5.6], [...d, Math.cos(Math.atan(HELI.lightRadius / far)) - 0.03]]); }
+    for (const f of g.heli.flares) bulb(f.x, f.y, 30 + f.left * 90, 240, [6, 1, 0.3]);
     for (const r of fx.rings) bulb(r.x, r.y, 45, 420 * r.size, [9, 4.6, 1.7].map((v) => v * (1 - r.age / 0.6)));
     if (g.power === 'chili' && g.powerLeft > 0) bulb(p.x, p.y, 30, 260, [4.5, 1.4, 0.3]); else if (g.hp < DAMAGE.fire || p.boosting) bulb(p.x, p.y, 26, 170, [2.6 + Math.sin(t * 31) * 0.6, 1.1, 0.25]);
     for (const q of g.police.cops) if (near(q.body.x, q.body.y)) { const flip = Math.floor(t * 9 + q.id) % 2; bulb(q.body.x, q.body.y, 30, 300, flip ? [4.6, 0.25, 0.4] : [0.3, 0.8, 5.2]); }
@@ -65,6 +67,8 @@ export function createRenderer3D(canvas, over) {
     for (const i of g.loot.items) if (near(i.x, i.y) && !(i.life < 5 && Math.floor(i.life * 6) % 2)) moving.add('ball', i.x, 24 + Math.sin(t * 4) * 4, i.y, 30, 30, 30, t, rgb(POWERS[i.kind].color), M.glass);
     if (g.order.phase === 'pickup') arepa(moving, o.x, o.y, 26 + Math.sin(t * 3) * 5, 20, t * 1.6);
     else { const y = 24 + Math.sin(t * 3) * 5, green = rgb('#3fe6a0'); moving.add('box', o.x, y, o.y, 24, 18, 24, t, green, M.paint); moving.add('roof', o.x, y + 18, o.y, 34, 17, 34, t, rgb('#fff4dc'), M.matte); }
+    if (g.heli.on && near(g.heli.x, g.heli.y)) helicopter(moving, g.heli, HELI.height, t);
+    for (const f of g.heli.flares) moving.add('ball', f.x, 6 + (f.left / HELI.fuse) * 130, f.y, 11, 15, 11, 0, rgb('#ff5a22'), M.glow);
     vehicle(moving, g.rival.body, TITO, g.rival.order.phase === 'deliver');
     if (g.cause !== 'wreck' && !(g.player.safe > 0 && Math.floor(t * 14) % 2)) vehicle(moving, g.player, v, g.order.phase === 'deliver');
     moving.upload();
@@ -116,6 +120,8 @@ export function createRenderer3D(canvas, over) {
       const list = [], o = g.order.target, tone = g.order.phase === 'pickup' ? [2.2, 1.3, 0.2] : [0.25, 2, 1.1], beat = (t * 0.9) % 1;
       fx.sprites(list, sky.sky.map((k, i) => k * 1.6 + sky.sunCol[i] * 0.5));
       list.push(o.x, 1.2, o.y, 50, 50, 0, ...tone, 0.8, 3, o.x, 1.2, o.y, 50 + beat * 34, 50 + beat * 34, 0, ...tone, (1 - beat) * 0.6, 3, o.x, 0, o.y, 30, 110, 0, ...tone, 0.42, 4);
+      if (g.heli.on) { const { light, locked } = g.heli, k = 1 - locked / HELI.lockTime; list.push(light.x, 1.4, light.y, HELI.lightRadius, HELI.lightRadius, 0, 2.4, 0.4 + 1.8 * k, 0.2 + 1.2 * k, 0.75, 3); }
+      for (const f of g.heli.flares) { const k = HELI.blast * (1 - f.left / HELI.fuse); list.push(f.x, 1.6, f.y, HELI.blast, HELI.blast, 0, 6, 0.08, 0.04, 1, 3, f.x, 1.7, f.y, k, k, 0, 6, 0.08, 0.04, 1, 3); }
       if (playing) list.push(p.x, 1, p.y, 34, 34, 0, 1.6, 1.5, 1.2, 0.5, 3);
       for (const i of g.loot.items) { const k = rgb(POWERS[i.kind].color); list.push(i.x, 26, i.y, 42, 42, 0, k[0] * 1.6, k[1] * 1.6, k[2] * 1.6, 0.7, 0); }
       for (const q of g.police.cops) { const flip = Math.floor(t * 9 + q.id) % 2; list.push(q.body.x, 25, q.body.y, 46, 46, 0, ...(flip ? [3, 0.15, 0.3] : [0.2, 0.6, 3.4]), 0.7, 0); }

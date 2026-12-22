@@ -35,7 +35,7 @@ vec3 zoneRoad(vec2 w){ float a=fbm(w*.02); vec3 town=vec3(.075,.08,.095);
   bool W=w.x<${f(HALF)}, E=w.x>${f(HALF + ROAD)}, N=w.y<${f(HALF)}, S=w.y>${f(HALF + ROAD)};
   if(N&&W) return mix(vec3(.13,.085,.065),vec3(.3,.17,.1),smoothstep(.45,.8,a));
   if(N&&E) return mix(vec3(.08,.09,.1),vec3(.42,.34,.2),smoothstep(.6,.9,a)*.6);
-  if(S&&W) return mix(vec3(.12,.13,.16),vec3(.7,.78,.9),smoothstep(.4,.75,a)*.75);
+  if(S&&W) return mix(vec3(.12,.13,.16),vec3(.46,.52,.62),smoothstep(.4,.75,a)*.75);
   if(S&&E) return mix(vec3(.055,.062,.06),vec3(.05,.085,.035),smoothstep(.55,.85,a));
   return town; }
 void main(){

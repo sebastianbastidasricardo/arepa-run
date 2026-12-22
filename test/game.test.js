@@ -4,6 +4,7 @@ import { createGame } from '../src/game.js';
 import { makeRng } from '../src/rng.js';
 import { buildCity } from '../src/city.js';
 import { spawnCar, updateTraffic } from '../src/traffic.js';
+import { createMissions } from '../src/missions.js';
 import { ZONES } from '../src/zones.js';
 import { buySpare, emptyGarage, pick, VEHICLES } from '../src/garage.js';
 import { PLAYER, RULES, SIZE, timeBonus } from '../src/config.js';
@@ -55,7 +56,7 @@ test('pickup then delivery scores, adds time and starts a new order', () => {
   const jump = () => { g.player.x = g.order.target.x; g.player.y = g.order.target.y; g.update(idle, DT); };
   jump(); assert.equal(g.order.phase, 'deliver');
   const before = g.time; jump();
-  assert.deepEqual(events.filter((n) => n !== 'coin'), ['pickup', 'deliver']);
+  assert.deepEqual(events.filter((n) => n === 'pickup' || n === 'deliver'), ['pickup', 'deliver']);
   assert.equal(g.order.phase, 'pickup'); assert.equal(g.deliveries, 1); assert.equal(g.combo, 2);
   assert.ok(g.score > 100 && g.time > before);
 });
@@ -106,7 +107,7 @@ test('rain starts after the first orders, lowers grip and stops again', () => {
 test('police arrive with time, chase, and can wreck a parked rider', () => {
   const g = createGame(8); let rams = 0, most = 0; g.cars.length = 0;
   const h = createGame(8, (n) => { if (n === 'ram') rams++; }); h.cars.length = 0;
-  for (let i = 0; i < 60 * 125; i++) { g.time = h.time = 50; g.hp = 100; g.update(idle, DT); h.update(idle, DT); most = Math.max(most, g.police.cops.length); }
+  for (let i = 0; i < 60 * 125; i++) { g.time = h.time = 50; g.hp = 100; g.heli.flares.length = 0; g.update(idle, DT); h.update(idle, DT); most = Math.max(most, g.police.cops.length); }
   assert.equal(g.police.stars, 5); assert.equal(most, 6);
   assert.ok(rams > 3); assert.equal(h.cause, 'wreck'); assert.equal(h.hp, 0);
 });
@@ -147,3 +148,24 @@ test('every city has all the landscapes and vehicles change the ride', () => {
   const [scooter, , , racer] = VEHICLES.map((vehicle) => createGame(4, () => {}, { vehicle }).stats);
   assert.ok(racer.accel > scooter.accel && racer.armor > scooter.armor);
 });
+
+test('the helicopter comes at four stars and its flare wrecks patrols too', () => {
+  const heard = [], g = createGame(11, (n) => heard.push(n)); g.cars.length = 0;
+  const wait = (seconds, heat) => { for (let i = 0; i < seconds * 60; i++) { g.time = 50; g.hp = 100; g.police.heat = heat; g.police.cops.length = 0; g.update(idle, DT); } };
+  wait(5, 3.5); assert.equal(g.heli.on, false);
+  wait(12, 4.2); assert.ok(heard.includes('heli') && heard.includes('explosion'));
+  g.police.cops.push({ id: 99, body: { ...g.player, safe: 0 }, stun: 9, hp: 2, stats: g.stats });
+  g.player.safe = 0; g.hp = 100; g.heli.flares.length = 0; g.heli.flares.push({ x: g.player.x, y: g.player.y, left: DT / 2 });
+  const before = g.takedowns; g.update(idle, DT); assert.equal(g.takedowns, before + 1); assert.ok(g.hp < 100);
+  wait(8, 2); assert.equal(g.heli.on, false);
+});
+
+test('missions count, reset after a crash and pay', () => {
+  const paid = [], m = createMissions({ pick: (l) => l[paid.length + (m0++ % 2)] }, (k) => paid.push(k.text));
+  assert.equal(m.now.goal, 2); m.hear('deliver'); m.hear('crash'); assert.equal(m.count, 0);
+  m.hear('deliver'); assert.equal(paid.length, 0); m.hear('deliver'); assert.equal(paid.length, 1); assert.equal(m.done, 1);
+  const g = createGame(3); g.cars.length = 0; const { coins, time } = g, { now } = g.missions;
+  for (let i = 0; i < now.goal; i++) g.missions.hear(now.on, now.wants);
+  assert.equal(g.coins, coins + 15); assert.ok(g.time > time);
+});
+let m0 = 0;

@@ -15,6 +15,6 @@ for (const vehicle of VEHICLES) {
     runs.push(g);
   }
   const mean = (f) => +(runs.reduce((a, g) => a + f(g), 0) / CITIES).toFixed(1), clocks = runs.map((g) => Math.round(g.clock));
-  table[vehicle.name] = { seconds: mean((g) => g.clock), shortest: Math.min(...clocks), longest: Math.max(...clocks), deliveries: mean((g) => g.deliveries), tito: mean((g) => g.rival.deliveries), score: Math.round(mean((g) => g.score)), coins: mean((g) => g.coins), stars: mean((g) => g.police.stars), takedowns: mean((g) => g.takedowns), wrecked: runs.filter((g) => g.cause === 'wreck').length };
+  table[vehicle.name] = { seconds: mean((g) => g.clock), shortest: Math.min(...clocks), longest: Math.max(...clocks), deliveries: mean((g) => g.deliveries), tito: mean((g) => g.rival.deliveries), score: Math.round(mean((g) => g.score)), coins: mean((g) => g.coins), stars: mean((g) => g.police.stars), takedowns: mean((g) => g.takedowns), missions: mean((g) => g.missions.done), wrecked: runs.filter((g) => g.cause === 'wreck').length };
 }
 console.table(table);

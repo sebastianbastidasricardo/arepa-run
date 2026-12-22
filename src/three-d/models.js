@@ -81,6 +81,14 @@ export function car(B, x, y, angle, hex, kind = 'car', flip = 0) {
     p('box', -3, -5, 20.5, 5, 3.6, 9, flip ? rgb('#ff1530') : rgb('#40080f'), flip ? M.glow : M.glass); p('box', -3, 5, 20.5, 5, 3.6, 9, flip ? rgb('#081440') : rgb('#1f55ff'), flip ? M.glass : M.glow);
   }
 }
+export function helicopter(B, h, height, t) {
+  const p = placer(B, h.x, h.y, h.angle), at = (v) => height + v, navy = rgb('#1c2f73');
+  p('ball', 0, 0, at(0), 62, 32, 32, navy, M.paint); p('ball', 16, 0, at(1), 34, 26, 28, BLACK, M.glass); p('box', -48, 0, at(1), 56, 7, 7, navy, M.paint); p('box', -74, 0, at(3), 9, 22, 3, WHITE, M.paint); p('box', 0, 0, at(-3), 40, 4, 32.6, WHITE, M.paint);
+  p('tube', 0, 0, at(14), 5, 9, 5, GREY, M.paint); for (const s of [-12, 12]) { p('box', 2, s, at(-24), 48, 2.4, 2.4, DARK, M.matte); for (const f of [-12, 14]) p('box', f, s, at(-23), 2, 12, 2, DARK, M.matte); }
+  for (const a of [0, Math.PI / 2]) B.add('box', h.x, at(23), h.y, 136, 1.2, 7, t * 27 + a, GREY, M.matte);
+  p('wheel', -76, 4, at(8), 18, 18, 1.4, GREY, M.paint); p('ball', 20, 0, at(-17), 9, 9, 9, HEAD, M.glow);
+  p('ball', -78, 0, at(26), 4, 4, 4, Math.floor(t * 5) % 2 ? TAIL : DARK, M.glow);
+}
 export function arepa(B, x, y, h, r, turn = 0) {
   B.add('tube', x, h, y, r * 2, r * 0.42, r * 2, turn, rgb('#d9963a'), M.matte); B.add('ball', x, h + r * 0.4, y, r * 1.96, r * 0.5, r * 1.96, turn, rgb('#f7d277'), M.matte);
   for (const k of [-0.42, 0, 0.42]) B.add('box', x - Math.sin(turn) * k * r, h + r * 0.56, y + Math.cos(turn) * k * r, r * 1.2, r * 0.12, r * 0.14, turn, rgb('#6e3a14'), M.matte);
