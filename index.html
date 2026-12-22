@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arepa Run</title>
+<meta name="description" content="Deliver hot arepas across a night city before the clock runs out.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div class="stat"><small>Time</small><b id="time">45</b></div>
+  <div class="stat"><small>Score</small><b id="score">0</b></div>
+  <div class="stat"><small>Combo</small><b id="combo">x1</b></div>
+  <div id="order" role="status"></div>
+  <div id="boostbar" aria-label="Boost"><i id="boost"></i></div>
+</div>
+<div id="toast" aria-live="polite"></div>
+<button id="nitro" hidden>Boost</button>
+<main id="menu">
+  <h1>Arepa Run</h1>
+  <p id="lead">Pick up hot arepas. Deliver them before the clock runs out.</p>
+  <dl id="result" hidden></dl>
+  <button id="play">Start delivering</button>
+  <ul id="help">
+    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to ride</li>
+    <li><kbd>Space</kbd> to boost. Pass close to cars to refill it</li>
+    <li><kbd>P</kbd> pause, <kbd>M</kbd> sound</li>
+    <li>On a phone, hold a finger where you want to go</li>
+  </ul>
+  <p id="best"></p>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
