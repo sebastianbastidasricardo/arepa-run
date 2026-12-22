@@ -58,6 +58,7 @@ export function createAudio() {
       const t = ctx.currentTime;
       if (name === 'pickup') [523, 784].forEach((f, i) => tone(f, t + i * 0.08, 0.18, 0.25));
       if (name === 'deliver') [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.07, 0.24, 0.28));
+      if (name === 'upgrade') [440, 554, 659].forEach((f) => tone(f, t, 0.5, 0.16));
       if (name === 'nearmiss') hit(t, 0.22, 0.4, 1500);
       if (name === 'crash') { hit(t, 0.45, 1, 380); tone(190, t, 0.4, 0.5, 'sawtooth', 45); }
       if (name === 'bump') hit(t, 0.12, 0.5, 260);

@@ -4,5 +4,5 @@
   "description": "A night delivery game for the browser. No dependencies.",
   "type": "module",
   "license": "MIT",
-  "scripts": { "start": "node serve.js", "test": "node --test", "balance": "node tools/bot.js" }
+  "scripts": { "start": "node serve.js", "test": "node --test", "balance": "node tools/bot.js", "train": "node tools/train.js" }
 }

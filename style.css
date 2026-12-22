@@ -4,9 +4,9 @@
 html,body { height:100%; overflow:hidden; background:var(--night); color:var(--ink);
   font:500 16px/1.45 "Trebuchet MS","Segoe UI",system-ui,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none }
 canvas { position:fixed; inset:0; width:100%; height:100%; display:block }
-#hud { position:fixed; left:12px; top:max(12px,env(safe-area-inset-top)); width:max-content; max-width:min(330px,calc(68vw - 34px)); padding:12px 14px; background:#0b1026cc; border-radius:12px; display:grid; grid-template-columns:auto auto auto 1fr; gap:10px 22px; pointer-events:none; text-shadow:0 2px 0 #0008 }
-.stat small { display:block; font-size:13px; opacity:.8 }
-.stat b { font-size:30px; line-height:1; font-variant-numeric:tabular-nums }
+#hud { position:fixed; left:12px; top:max(12px,env(safe-area-inset-top)); width:max-content; max-width:min(350px,calc(70vw - 34px)); padding:12px 14px; background:#0b1026cc; border-radius:12px; display:grid; grid-template-columns:repeat(4,auto); gap:10px 20px; pointer-events:none; text-shadow:0 2px 0 #0008 }
+.stat small { display:block; white-space:nowrap; font-size:13px; opacity:.8 }
+.stat b { white-space:nowrap; font-size:30px; line-height:1; font-variant-numeric:tabular-nums }
 #time.low { color:var(--salsa) }
 #order { grid-column:1/-1; min-height:1.45em }
 #boostbar { grid-column:1/-1; width:100%; height:10px; border-radius:5px; background:#0007; overflow:hidden }
@@ -18,10 +18,17 @@ canvas { position:fixed; inset:0; width:100%; height:100%; display:block }
 h1 { font-size:clamp(46px,12vw,76px); line-height:.95; color:var(--corn); letter-spacing:-.03em; margin-bottom:12px }
 #lead { font-size:19px }
 button { font-family:inherit; font-size:20px; font-weight:700; line-height:1; color:#2a1500; background:var(--corn); border:0; border-radius:12px; padding:16px 24px; cursor:pointer }
-#play { margin:22px 0 }
+#buttons { display:flex; flex-wrap:wrap; gap:10px; margin:22px 0 }
+.quiet { background:none; color:var(--ink); box-shadow:inset 0 0 0 2px #fff6 } .quiet:hover { background:#fff2 }
 button:hover { background:#ffd569 } button:active { transform:translateY(2px) }
 button:focus-visible { outline:3px solid var(--ink); outline-offset:3px }
 #help { list-style:none; padding:0; display:grid; gap:8px }
 kbd { font-family:inherit; font-size:14px; font-weight:600; line-height:1; border:1px solid #fff6; border-radius:5px; padding:3px 7px; margin-right:3px }
 #best { margin-top:16px; color:var(--corn) }
 dl { display:grid; grid-template-columns:1fr auto; gap:4px 20px; margin-top:16px; font-size:19px } dd { font-weight:700; text-align:right }
+#choice { position:fixed; inset:0; display:grid; place-content:center; gap:18px; padding:20px; background:#0b1026b3 }
+#choice h2 { font-size:32px; color:var(--corn) }
+#cards { display:grid; grid-template-columns:repeat(3,minmax(0,210px)); gap:12px }
+#cards button { text-align:left; line-height:1.3; display:grid; gap:8px; align-content:start; min-height:132px }
+#cards span { font-size:16px; font-weight:500 }
+@media (max-width:620px) { #cards { grid-template-columns:min(330px,86vw) } #cards button { min-height:0 } .stat b { font-size:19px } .stat small { font-size:11px } #hud { gap:8px 11px; padding:10px; max-width:none } }

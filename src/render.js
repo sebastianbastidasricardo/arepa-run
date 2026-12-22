@@ -9,7 +9,7 @@ const shade = (hex, k) => {
 export function createRenderer(canvas) {
   const c = canvas.getContext('2d');
   const cam = { x: SIZE / 2, y: SIZE / 2, shake: 0 };
-  const sparks = [];
+  const sparks = [], skids = [];
   let w = 0, h = 0, dpr = 1;
   const resize = () => {
     dpr = Math.min(2, devicePixelRatio || 1); w = innerWidth; h = innerHeight;
@@ -65,20 +65,37 @@ export function createRenderer(canvas) {
     c.restore();
   }
 
-  function rider(p, carrying, t) {
+  function rider(p, carrying, t, paint) {
     if (p.safe > 0 && Math.floor(t * 14) % 2) return;
     c.save(); c.translate(p.x, p.y); c.rotate(p.angle);
     beam(190, 58);
     if (p.boosting) { c.fillStyle = '#ff7a2f'; c.beginPath(); c.moveTo(-17, -5); c.lineTo(-36 - Math.random() * 16, 0); c.lineTo(-17, 5); c.fill(); }
     c.fillStyle = '#0006'; c.beginPath(); c.ellipse(-1, 5, 20, 8, 0, 0, 7); c.fill();
-    c.fillStyle = '#ff5a3c'; c.beginPath(); c.roundRect(-18, -5, 37, 10, 5); c.fill();
+    c.fillStyle = paint.scooter; c.beginPath(); c.roundRect(-18, -5, 37, 10, 5); c.fill();
     c.strokeStyle = '#fff4dc'; c.lineWidth = 3; c.beginPath(); c.moveTo(11, -11); c.lineTo(11, 11); c.stroke();
     c.translate(0, p.lean * 5);
-    c.fillStyle = '#3a86c8'; c.beginPath(); c.ellipse(0, 0, 8, 10, 0, 0, 7); c.fill();
+    c.fillStyle = paint.jacket; c.beginPath(); c.ellipse(0, 0, 8, 10, 0, 0, 7); c.fill();
     c.fillStyle = '#fff4dc'; c.beginPath(); c.arc(3, 0, 6.5, 0, 7); c.fill();
     c.fillStyle = '#a63d24'; c.fillRect(-20, -8, 13, 16);
     if (carrying) arepa(-13.5, 0, 6);
     c.restore();
+  }
+
+  function tyreMarks(p, wet) {
+    if (p.skid) skids.push({ x: p.x - Math.cos(p.angle) * 12, y: p.y - Math.sin(p.angle) * 12, a: p.angle });
+    if (skids.length > 260) skids.shift();
+    c.fillStyle = wet ? '#9fb4ff33' : '#0d102266';
+    for (const s of skids) { c.save(); c.translate(s.x, s.y); c.rotate(s.a); c.fillRect(-5, -2, 10, 4); c.restore(); }
+  }
+
+  function rainfall(t) {
+    c.fillStyle = '#0a144033'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#b8ccff66'; c.lineWidth = 1.5; c.beginPath();
+    for (let i = 0; i < 110; i++) {
+      const x = ((i * 137.5 + t * 160) % (w + 60)) - 30, y = ((i * 251.3 + t * (850 + (i % 5) * 90)) % (h + 60)) - 30;
+      c.moveTo(x, y); c.lineTo(x + 4, y + 20);
+    }
+    c.stroke();
   }
 
   // Roofs lean away from the camera, which gives flat boxes real height.
@@ -110,6 +127,7 @@ export function createRenderer(canvas) {
     for (const b of g.city.blocks) { c.fillStyle = b.park ? '#3b8a5f' : '#4a5280'; c.fillRect(x + b.x * k, y + b.y * k, b.size * k, b.size * k); }
     const dot = (q, color, r) => { c.fillStyle = color; c.beginPath(); c.arc(x + q.x * k, y + q.y * k, r, 0, 7); c.fill(); };
     const color = g.order.phase === 'pickup' ? '#ffc531' : '#5ef0b0';
+    if (g.rival) dot(g.rival.body, '#c792ff', 4);
     dot(o, color, 5); dot(p, '#ff5a3c', 4);
     const far = Math.hypot(o.x - p.x, o.y - p.y);
     if (far > 150) {
@@ -133,9 +151,15 @@ export function createRenderer(canvas) {
       const near = (x, y, m = 0) => Math.abs(x - cam.x) < hw + m && Math.abs(y - cam.y) < hh + m;
       const seen = g.city.blocks.filter((b) => near(b.x + b.size / 2, b.y + b.size / 2, b.size / 2));
       ground(g.city, seen);
+      tyreMarks(p, g.rain);
       stop(g, g.clock);
       for (const o of g.cars) if (near(o.x, o.y)) car(o);
-      rider(p, g.order.phase === 'deliver', g.clock);
+      if (g.rival) {
+        const r = g.rival.body;
+        rider(r, g.rival.order.phase === 'deliver', g.clock, { scooter: '#8f4be0', jacket: '#f2f2f2' });
+        c.fillStyle = '#e2c8ff'; c.font = '700 15px "Trebuchet MS",sans-serif'; c.textAlign = 'center'; c.fillText('Tito', r.x, r.y - 24);
+      }
+      rider(p, g.order.phase === 'deliver', g.clock, { scooter: '#ff5a3c', jacket: '#3a86c8' });
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i]; s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
         if (s.life <= 0) { sparks.splice(i, 1); continue; }
@@ -149,8 +173,9 @@ export function createRenderer(canvas) {
       }
       for (const { b } of tall) building(b);
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (g.rain) rainfall(still.matches ? 0 : g.clock);
       if (showOverlay) overlay(g);
     },
-    snap(p) { cam.x = p.x; cam.y = p.y; },
+    snap(p) { cam.x = p.x; cam.y = p.y; skids.length = 0; sparks.length = 0; },
   };
 }

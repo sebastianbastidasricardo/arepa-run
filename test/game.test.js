@@ -72,3 +72,31 @@ test('time bonuses shrink, and an idle run ends', () => {
   for (let i = 0; i < 60 * 60; i++) g.update(idle, DT);
   assert.ok(g.over); assert.equal(over, 1);
 });
+
+test('every third delivery stops the clock until an upgrade is chosen', () => {
+  const g = createGame(4); g.cars.length = 0;
+  while (!g.choice) { g.player.x = g.order.target.x; g.player.y = g.order.target.y; g.update(idle, DT); }
+  assert.equal(g.deliveries, RULES.upgradeEvery);
+  assert.equal(new Set(g.choice.map((u) => u.id)).size, 3);
+  const time = g.time; g.update(idle, DT); assert.equal(g.time, time);
+  assert.equal(g.choose(9), false); assert.equal(g.choose(1), true);
+  g.update(idle, DT); assert.ok(g.time < time);
+});
+
+test('the trained rival delivers on its own and never changes your first order', () => {
+  let total = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const g = createGame(seed), first = structuredClone(g.order);
+    for (let i = 0; i < 60 * 60; i++) { g.time = 50; g.update(idle, DT); }
+    assert.deepEqual(g.order, first);
+    total += g.rival.deliveries;
+  }
+  assert.ok(total >= 12, `only ${total} deliveries in four minutes`);
+});
+
+test('rain starts after the first orders, lowers grip and stops again', () => {
+  const seen = [], g = createGame(6, (n, d) => { if (n === 'rain') seen.push(d); }); g.cars.length = 0;
+  while (g.deliveries < RULES.rainFrom) { if (g.choice) g.choose(0); g.player.x = g.order.target.x; g.player.y = g.order.target.y; g.update(idle, DT); }
+  for (let i = 0; i < 60 * 45; i++) { g.time = 50; g.update(idle, DT); }
+  assert.deepEqual(seen.slice(0, 3), [true, false, true]);
+});

@@ -10,7 +10,8 @@ export const TRAFFIC = { start: 30, perLevel: 3, max: 66, halfLength: 23, halfWi
 export const RULES = {
   startTime: 45, maxTime: 60, crashPenalty: 4, crashSafe: 1.4,
   reach: 50, nearMiss: 30, nearMissSpeed: 210, nearMissBoost: 0.2,
-  boostDrain: 0.42, comboMax: 8,
+  boostDrain: 0.42, comboMax: 8, upgradeEvery: 3,
+  rainFrom: 4, rainOn: 18, rainOff: 22, wetGrip: 0.38, rivalAccel: 0.94,
 };
 
 // Seconds earned for a delivery. Shrinks with the level so that every run ends.

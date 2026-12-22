@@ -1,6 +1,6 @@
 # Arepa Run
 
-A small night delivery game for the browser. Pick up hot arepas, cross the city on a scooter and deliver them before the clock runs out. Passing close to cars refills your boost, so the risky line is also the fast one.
+A night delivery game for the browser. Pick up hot arepas, cross the city on a scooter and deliver more than Tito, a rival driven by a small neural network, before the clock runs out. Passing close to cars refills your boost, so the risky line is also the fast one.
 
 **[Play it in your browser](https://sebastianbastidasricardo.github.io/arepa-run/)**
 
@@ -17,7 +17,10 @@ Built for the Ultimate AI Game Hackathon by PROYECT X.
 - Every delivery adds time and raises the combo, up to x8.
 - A crash costs 4 seconds and resets the combo.
 - Each delivery adds traffic and shortens the time bonus, so every run ends.
+- Every third delivery you choose one of three upgrades.
+- After four deliveries it starts to rain now and then, and the streets get slippery.
 - Parks are shortcuts, but grass is slow.
+- **City of the day** gives everyone the same city and orders on the same date.
 
 ## Run it locally
 
@@ -26,7 +29,8 @@ You need Node 20 or newer. There is nothing to install.
 ```
 npm start        # then open http://localhost:5180
 npm test         # rules, city and traffic tests
-npm run balance  # a bot plays 20 seeds and prints the results
+npm run balance  # a bot plays 20 cities and prints the results
+npm run train    # evolves the rival again (about 45 seconds)
 ```
 
 Add `?seed=20` to the address to play the same city again.
@@ -37,11 +41,30 @@ Add `?seed=20` to the address to play the same city again.
 |---|---|---|
 | Claude Code | Claude Opus 5.6 | Proposed the game idea, wrote the code, customer lines, music pattern, tests and this README, and checked the game in a browser |
 
-Sebastian Bastidas Ricardo chose to enter, set the scope (a small game that meets the rules) and directed the work.
+Sebastian Bastidas Ricardo set the scope and directed the work.
 
-AI was used to build the game. The game does not call an AI model while you play: the traffic follows written rules, and the city comes from a seeded generator. That keeps it free and fast.
+### In the game: Tito
 
-The balance bot is part of the AI workflow. It gave measured run lengths, so the difficulty was not a guess.
+Tito's scooter is steered by a neural network with 10 inputs, 8 hidden units and 3 outputs (115 weights). It runs in your browser, with no server, API key or cost.
+
+- **What it sees:** the direction to its next corner, its speed and boost, and where the most threatening car will be 0.15, 0.4 and 0.75 seconds from now.
+- **What it decides:** how far to swerve, when to brake and when to boost. An ordinary route planner chooses the streets.
+- **How it learned:** `tools/train.js` lets 48 versions ride the real game, keeps the best 12 and repeats. A finished pickup or delivery is worth 1 point, and a crash costs 0.6.
+
+Result on 60 cities that were not used in training, per minute of riding:
+
+| Rider | Pickups and deliveries | Crashes |
+|---|---|---|
+| Route planner alone | 9.47 | 4.78 |
+| With the trained network | 9.33 | 2.70 |
+
+It crashes 44% less and is about as fast. The first attempt only tied with the route planner, because it saw where cars were, not where they were going. Training is random, so a new run gives slightly different numbers.
+
+In the game Tito gets 6% less acceleration than you and no upgrades.
+
+### In the workflow
+
+A bot plays 20 cities after each balance change, so the difficulty is measured and not guessed.
 
 ## How it is built
 
@@ -52,6 +75,8 @@ Plain JavaScript modules and Canvas 2D, with no engine, library, image or audio 
 | `src/config.js` | All balance numbers |
 | `src/game.js` | The rules. No canvas, sound or page access, so tests and the bot can run it |
 | `src/city.js`, `src/traffic.js`, `src/player.js` | City and collisions, cars, scooter handling |
+| `src/courier.js`, `src/upgrades.js` | Orders and crashes, shared by you and Tito; upgrades |
+| `src/brain.js`, `src/route.js` | Tito's network and route planner |
 | `src/render.js`, `src/audio.js`, `src/input.js` | Drawing, synthesised sound, keyboard and touch |
 | `src/main.js` | Connects everything and runs the rules at a fixed 60 steps per second |
 
