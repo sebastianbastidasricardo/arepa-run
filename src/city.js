@@ -62,8 +62,8 @@ export function buildCity(rng) {
       return hit;
     },
 
-    // A stop beside a building, on the street, at least minDistance from a point.
-    randomStop(random, from, minDistance) {
+    // A stop beside a building, on the street, between minDistance and minDistance + spread from a point.
+    randomStop(random, from, minDistance, spread = 1100) {
       let best = null;
       for (let tries = 0; tries < 60; tries++) {
         const b = random.pick(blocks), side = random.int(4), mid = b.size / 2, out = 14;
@@ -72,7 +72,7 @@ export function buildCity(rng) {
           { x: b.x - out, y: b.y + mid }, { x: b.x + b.size + out, y: b.y + mid },
         ][side];
         const d = Math.abs(stop.x - from.x) + Math.abs(stop.y - from.y);
-        if (d >= minDistance && d <= minDistance + 1100) return stop;
+        if (d >= minDistance && d <= minDistance + spread) return stop;
         if (!best || d > best.d) best = { ...stop, d };
       }
       return { x: best.x, y: best.y };

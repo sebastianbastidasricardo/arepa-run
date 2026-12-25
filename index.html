@@ -27,16 +27,20 @@
   <div id="power" hidden></div>
 </div>
 <div id="toast" aria-live="polite"></div>
+<div id="coach" role="status" hidden></div>
+<button id="mind" class="quiet" aria-pressed="false" hidden>AI view</button>
 <button id="nitro" hidden>Boost</button>
 <main id="menu">
   <h1><img src="logo.svg" alt="Arepa Run"></h1>
   <p id="lead">Pick up hot arepas. Deliver more than Tito before the clock runs out.</p>
+  <p id="next" hidden></p>
   <dl id="result" hidden></dl>
   <div id="buttons">
     <button id="play">Start delivering</button>
     <button id="daily" class="quiet">City of the day</button>
     <button id="copy" class="quiet" hidden>Copy result</button>
   </div>
+  <p id="ai"><b>Your rivals are trained AI.</b> Tito learned to deliver and the police learned to chase by playing this game.</p>
   <section id="garage" aria-label="Garage"><h2>Garage <span id="wallet"></span></h2><div id="rides"></div></section>
   <details><summary>How to play</summary><ul id="help">
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to ride</li>
@@ -44,6 +48,7 @@
     <li>Lead the police into traffic to wreck them</li>
     <li>Finish missions for coins and time</li>
     <li>At 4 stars a helicopter arrives. Trick its flares into hitting the police</li>
+    <li><kbd>V</kbd> to see what the police are thinking</li>
     <li><kbd>P</kbd> pause, <kbd>M</kbd> sound</li>
     <li>On a phone, hold a finger where you want to go</li>
   </ul></details>

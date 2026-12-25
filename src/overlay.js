@@ -42,7 +42,25 @@ export function drawTexts(c, texts, at) {
   c.globalAlpha = 1;
 }
 
-export function drawOverlay(c, w, h, g, t, still, at) {
+// What a patrol's network is doing, in words. The numbers come straight from its three outputs.
+export const thought = ({ lead, swerve, brake }) => (brake ? 'Braking' : Math.abs(swerve) > 0.45 ? 'Swerving' : lead > 1.4 ? 'Cutting you off' : lead < 0.6 ? 'Right behind you' : 'Chasing');
+
+function drawMinds(c, cops, at) {
+  c.textAlign = 'center'; c.lineJoin = 'round'; c.lineCap = 'round';
+  for (const { body: b, mind: m, stun } of cops) {
+    const [x, y] = at(b.x, b.y, 12), [tx, ty] = at(b.x, b.y, 62);
+    c.font = `800 14px ${FONT}`; c.strokeStyle = '#0b1026'; c.lineWidth = 4;
+    const words = m ? thought(m) : stun > 0 ? 'Stunned' : 'Lost you';
+    c.strokeText(words, tx, ty); c.fillStyle = '#9fe0ff'; c.fillText(words, tx, ty);
+    if (!m) continue;
+    const reach = Math.min(170, m.far), [ax, ay] = at(b.x + Math.cos(m.heading) * reach, b.y + Math.sin(m.heading) * reach, 12);
+    c.strokeStyle = '#9fe0ff'; c.lineWidth = 3; c.setLineDash([9, 8]); c.beginPath(); c.moveTo(x, y); c.lineTo(ax, ay); c.stroke(); c.setLineDash([]);
+    c.beginPath(); c.arc(ax, ay, 8, 0, 7); c.stroke();
+  }
+  c.lineCap = 'butt';
+}
+
+export function drawOverlay(c, w, h, g, t, still, at, minds = false) {
   if (g.rain) weather(c, w, h, still ? 0 : t);
   if (!still && zoneAt(g.player.x, g.player.y) === 'snow') snow(c, w, h, t);
   if (g.power === 'coffee' && g.powerLeft > 0) { c.fillStyle = '#8a5a2a30'; c.fillRect(0, 0, w, h); }
@@ -57,6 +75,7 @@ export function drawOverlay(c, w, h, g, t, still, at) {
     const [x, y] = at(i.x, i.y, 28); if (x < -40 || y < -40 || x > w + 40 || y > h + 40 || (i.life < 5 && Math.floor(i.life * 6) % 2)) continue;
     c.save(); c.translate(x, y); c.fillStyle = '#11152cd0'; c.strokeStyle = POWERS[i.kind].color; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 21, 0, 7); c.fill(); c.stroke(); icons[i.kind](c); c.restore();
   }
+  if (minds) drawMinds(c, g.police.cops, at);
   const [rx, ry] = at(g.rival.body.x, g.rival.body.y, 46); c.fillStyle = '#e8d4ff'; c.strokeStyle = '#1a1030'; c.lineWidth = 4; c.font = `800 15px ${FONT}`; c.textAlign = 'center'; c.strokeText('Tito', rx, ry); c.fillText('Tito', rx, ry);
   const narrow = w <= 620, s = Math.min(160, w * 0.3), k = s / SIZE, x = narrow ? 16 : w - s - 16, y = narrow ? h - s - 30 : 16;
   c.fillStyle = '#0b1026dd'; c.beginPath(); c.roundRect(x - 6, y - 6, s + 12, s + 12, 10); c.fill();

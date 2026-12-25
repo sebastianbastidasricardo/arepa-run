@@ -14,7 +14,10 @@ Built for the Ultimate AI Game Hackathon by PROYECT X.
 |---|---|---|
 | Ride and steer | WASD or arrows | Hold a finger where you want to go |
 | Boost | Space | Boost button |
+| See what the police are thinking | V | AI view button |
 | Pause / sound | P / M | |
+
+The clock waits until you move, and short hints teach the first delivery.
 
 - Every delivery adds time and raises the combo, up to x8.
 - A crash costs 2 seconds, resets the combo and damages the scooter. It smokes, then burns, then explodes.
@@ -24,6 +27,7 @@ Built for the Ultimate AI Game Hackathon by PROYECT X.
 - **Power-ups:** super chili (smash through everything), black coffee (slow city), coin magnet, kitchen smoke (lose the police) and toolbox (repair).
 - **Coins** add score and buy vehicles in the garage: a cargo trike, dune buggy, street racer and food truck. Each one trades something, like speed for strength. An extra life for the next run costs 80 coins, and a rare one lies on the street.
 - **Landscapes:** the old town sits between a red canyon, a palm coast, cold highlands and a rain forest.
+- **A gentle start:** the first three orders are close by, streets are quieter and the police take longer to notice you.
 - Each delivery adds traffic and shortens the time bonus, so every run ends.
 - Every third delivery you choose one of three upgrades.
 - A run starts at sunset, crosses the night and reaches the morning.
@@ -38,7 +42,7 @@ You need Node 20 or newer. There is nothing to install.
 ```
 npm start        # then open http://localhost:5180
 npm test         # rules, city and traffic tests
-npm run balance       # a bot plays 20 cities with every vehicle and prints the results
+npm run balance       # two bots play 40 cities and print the results
 npm run train         # evolves the rival again (about 1 minute)
 npm run train:police  # evolves the police again (about 3 minutes)
 ```
@@ -70,7 +74,7 @@ Result on 60 cities that were not used in training, per minute of riding:
 
 It crashes 44% less and is about as fast. The first attempt only tied with the route planner, because it saw where cars were, not where they were going. Training is random, so a new run gives slightly different numbers.
 
-In the game Tito gets 6% less acceleration than you and no upgrades. He was trained without police or power-ups, and the patrols only chase you.
+In the game Tito starts relaxed and gets more acceleration with each of your deliveries and with your lead, up to 6% less than yours. He gets no upgrades. He was trained without police or power-ups, and the patrols only chase you.
 
 ### In the game: the police
 
@@ -89,11 +93,24 @@ Result on 120 cities that were not used in training, per minute, against a rider
 
 It rams 10% more and loses 55% fewer patrols. The gain in training score was 2.53 points, with a standard error of 0.57. New weights are saved only when the gain is clear.
 
+**AI view:** press V to see each patrol's decision drawn on the street, with where it is heading and whether it is cutting you off, swerving or braking. It reads the three outputs of the network. It opens by itself for a few seconds when the first patrol of a run arrives.
+
 Behind the menu, Tito's network plays the real game by itself.
 
 ### In the workflow
 
-A bot plays 20 cities with every vehicle after each balance change, so the difficulty is measured and not guessed. This showed that the first food truck was far too strong.
+Bots play 40 cities after each balance change, so the difficulty is measured and not guessed. This showed that the first food truck was far too strong.
+
+It also exposed a mistake. The first bot had perfect reflexes, so the game was balanced for a robot. A second bot now rides more like a person: it only presses keys fully, changes them every 0.15 seconds, sees cars 0.3 seconds late and stops to look around at each new order. The start was then made gentler:
+
+| Casual bot, scooter | Before | After |
+|---|---|---|
+| Deliveries | 3.5 | 5.7 |
+| Beats Tito | 3% | 45% |
+| Reaches the rain | 43% | 98% |
+| Meets the helicopter | 20% | 45% |
+
+It is still a simulation, not a test with real players.
 
 ## How it is built
 
@@ -110,6 +127,7 @@ Each frame has four steps: a shadow map from the sun or moon; the city with stre
 | `src/helicopter.js`, `src/missions.js` | Search light and flares; short goals and rewards |
 | `src/police.js`, `src/loot.js`, `src/garage.js` | Patrols and stars; Coins and power-ups; vehicles and extra life |
 | `src/brain.js`, `src/cop-brain.js`, `src/route.js` | Tito's network, the police network and the route planner |
+| `src/coach.js`, `src/ending.js` | First-ride hints; words for the end of a run |
 | `src/zones.js` | Landscapes |
 | `src/three-d/gl.js`, `src/three-d/shaders.js` | WebGL2 layer and meshes; materials, light and bloom |
 | `src/three-d/models.js`, `src/three-d/sky.js`, `src/three-d/effects.js` | City, plants and vehicles; time of day; fire, smoke and explosions |

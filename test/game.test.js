@@ -7,7 +7,9 @@ import { spawnCar, updateTraffic } from '../src/traffic.js';
 import { createMissions } from '../src/missions.js';
 import { ZONES } from '../src/zones.js';
 import { buySpare, emptyGarage, pick, VEHICLES } from '../src/garage.js';
-import { PLAYER, RULES, SIZE, timeBonus } from '../src/config.js';
+import { chase, COP_WEIGHT_COUNT } from '../src/cop-brain.js';
+import { nextGoal, verdict } from '../src/ending.js';
+import { GENTLE, PLAYER, RULES, SIZE, timeBonus } from '../src/config.js';
 
 const DT = 1 / 60;
 const idle = { throttle: 0, steer: 0, boost: false, heading: null };
@@ -62,7 +64,7 @@ test('pickup then delivery scores, adds time and starts a new order', () => {
 });
 
 test('a crash costs time and resets the combo, once', () => {
-  const g = createGame(2); g.combo = 5; g.cars.length = 1;
+  const g = createGame(2, () => {}, { gentle: false }); g.combo = 5; g.cars.length = 1;
   g.player.x = g.cars[0].x; g.player.y = g.cars[0].y;
   const before = g.time; g.update(idle, DT); g.update(idle, DT);
   assert.equal(g.combo, 1); assert.equal(g.hp, 86);
@@ -105,8 +107,8 @@ test('rain starts after the first orders, lowers grip and stops again', () => {
 });
 
 test('police arrive with time, chase, and can wreck a parked rider', () => {
-  const g = createGame(8); let rams = 0, most = 0; g.cars.length = 0;
-  const h = createGame(8, (n) => { if (n === 'ram') rams++; }); h.cars.length = 0;
+  const g = createGame(8, () => {}, { gentle: false }); let rams = 0, most = 0; g.cars.length = 0;
+  const h = createGame(8, (n) => { if (n === 'ram') rams++; }, { gentle: false }); h.cars.length = 0;
   for (let i = 0; i < 60 * 125; i++) { g.time = h.time = 50; g.hp = 100; g.heli.flares.length = 0; g.update(idle, DT); h.update(idle, DT); most = Math.max(most, g.police.cops.length); }
   assert.equal(g.police.stars, 5); assert.equal(most, 6);
   assert.ok(rams > 3); assert.equal(h.cause, 'wreck'); assert.equal(h.hp, 0);
@@ -169,3 +171,35 @@ test('missions count, reset after a crash and pay', () => {
   assert.equal(g.coins, coins + 15); assert.ok(g.time > time);
 });
 let m0 = 0;
+
+test('a normal game starts gently: near orders, less traffic, softer crashes', () => {
+  const g = createGame(2), hard = createGame(2, () => {}, { gentle: false }), p = g.player, t = g.order.target;
+  assert.ok(g.cars.length < hard.cars.length && g.time > hard.time);
+  assert.ok(Math.abs(t.x - p.x) + Math.abs(t.y - p.y) <= GENTLE.pickup + GENTLE.spread);
+  p.x = g.cars[0].x; p.y = g.cars[0].y; g.update(idle, DT);
+  assert.ok(g.hp > 90); assert.ok(g.police.heat < 0.1);
+});
+
+test('Tito rides harder when you deliver, up to his limit', () => {
+  const g = createGame(4); g.cars.length = 0; g.update(idle, DT);
+  const early = g.rival.stats.accel;
+  while (g.deliveries < 12) { if (g.choice) g.choose(0); g.time = 50; g.hp = 100; g.player.x = g.order.target.x; g.player.y = g.order.target.y; g.update(idle, DT); }
+  g.choose(0); g.update(idle, DT);
+  assert.equal(early, GENTLE.rival); assert.equal(g.rival.stats.accel, RULES.rivalAccel);
+});
+
+test('a patrol tells what its network decided', () => {
+  const b = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 0 }, p = { x: 300, y: 0, vx: 0, vy: 200 };
+  const { heading, mind } = chase(new Array(COP_WEIGHT_COUNT).fill(0), b, p, [], [b]);
+  assert.equal(mind.heading, heading); assert.equal(mind.lead, 1); assert.equal(mind.brake, false);
+  assert.ok(heading > 0, 'aims ahead of a rider who moves down');
+});
+
+test('the end screen says what comes next', () => {
+  assert.deepEqual(verdict({ you: 0, tito: 3, record: true, wreck: false }).title, 'Tito wins');
+  assert.equal(verdict({ you: 4, tito: 3, record: false, wreck: true }).title, 'You win!');
+  assert.match(verdict({ you: 2, tito: 3, record: false, wreck: false }).lead, /2 more/);
+  assert.match(nextGoal({ ...emptyGarage(), coins: 50 }), /10 more coins.*Cargo trike/);
+  assert.match(nextGoal({ ...emptyGarage(), coins: 60 }), /can buy.*Cargo trike/);
+  assert.equal(nextGoal({ ...emptyGarage(), owned: VEHICLES.map((v) => v.id) }), '');
+});

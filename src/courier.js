@@ -1,15 +1,18 @@
-import { PLAYER, RULES } from './config.js';
+import { GENTLE, PLAYER, RULES } from './config.js';
 import { createPlayer } from './player.js';
 import { gapTo } from './traffic.js';
 import { KITCHENS, ORDERS } from './story.js';
 
 // One rider with a job. The player and the rival follow the same delivery and crash rules.
-export function createCourier(rng, city, x, y, stats) {
+export function createCourier(rng, city, x, y, stats, gentle = false) {
   const c = { body: createPlayer(x, y), stats, order: null, deliveries: 0 };
+
+  // The first orders of a gentle start are close by.
+  const stop = (from, far, near) => (gentle && c.deliveries < GENTLE.orders ? city.randomStop(rng, from, near, GENTLE.spread) : city.randomStop(rng, from, far));
 
   function newOrder() {
     const [customer, line] = rng.pick(ORDERS);
-    c.order = { phase: 'pickup', kitchen: rng.pick(KITCHENS), customer, line, distance: 0, target: city.randomStop(rng, c.body, 380) };
+    c.order = { phase: 'pickup', kitchen: rng.pick(KITCHENS), customer, line, distance: 0, target: stop(c.body, 380, GENTLE.pickup) };
   }
 
   // Returns 'pickup', or the finished order, or null.
@@ -18,7 +21,7 @@ export function createCourier(rng, city, x, y, stats) {
     if (Math.hypot(c.body.x - o.target.x, c.body.y - o.target.y) >= RULES.reach) return null;
     if (o.phase === 'deliver') { c.deliveries++; newOrder(); return o; }
     const from = o.target;
-    o.phase = 'deliver'; o.target = city.randomStop(rng, from, 620);
+    o.phase = 'deliver'; o.target = stop(from, 620, GENTLE.deliver);
     o.distance = Math.abs(o.target.x - from.x) + Math.abs(o.target.y - from.y);
     return 'pickup';
   };

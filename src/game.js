@@ -1,4 +1,4 @@
-import { CELL, DAMAGE, HELI, LOOT, PLAYER, POLICE, ROAD, RULES, TRAFFIC, timeBonus } from './config.js';
+import { CELL, DAMAGE, GENTLE, HELI, LOOT, PLAYER, POLICE, ROAD, RULES, TRAFFIC, timeBonus } from './config.js';
 import { makeRng } from './rng.js';
 import { buildCity } from './city.js';
 import { updatePlayer } from './player.js';
@@ -16,19 +16,22 @@ import { WEIGHTS } from './brain-weights.js';
 
 // Pure rules: no canvas, sound or DOM. emit(name, data) tells the outside what happened.
 // Training switches the extras off, so the network learns riding and nothing else.
-export function createGame(seed, listener = () => {}, { extras = true, copWeights = COP_WEIGHTS, vehicle = null, lives = 0 } = {}) {
+export function createGame(seed, listener = () => {}, { extras = true, copWeights = COP_WEIGHTS, vehicle = null, lives = 0, gentle = extras } = {}) {
   const rng = makeRng(seed), city = buildCity(rng), mid = 4 * CELL + ROAD / 2;
   const stats = baseStats(); vehicle?.fit(stats);
-  const you = createCourier(rng, city, mid, mid, stats), player = you.body;
+  const you = createCourier(rng, city, mid, mid, stats, gentle), player = you.body;
   // The rival has its own dice, so what it does never changes your orders.
   const rival = extras ? createCourier(makeRng(seed + 77), city, mid + CELL, mid, { ...baseStats(), accel: RULES.rivalAccel }) : null;
-  const cars = Array.from({ length: TRAFFIC.start }, (_, id) => spawnCar(rng, id, player));
+  const cars = Array.from({ length: gentle ? GENTLE.traffic : TRAFFIC.start }, (_, id) => spawnCar(rng, id, player));
   const police = extras ? createPolice(makeRng(seed + 131), city, copWeights) : null, loot = extras ? createLoot(makeRng(seed + 211)) : null;
   const missions = extras ? createMissions(makeRng(seed + 307), finishMission) : null, heli = extras ? createHelicopter() : null;
+  const maxTime = gentle ? GENTLE.maxTime : RULES.maxTime;
+  // True until the rider has finished the nearby orders.
+  const warmUp = () => gentle && you.deliveries < GENTLE.orders;
   const emit = (name, data) => { listener(name, data); missions?.hear(name, data); };
   const g = {
     seed, city, player, rival, cars, stats: you.stats, taken: [], choice: null,
-    time: RULES.startTime, clock: 0, score: 0, combo: 1, nearMisses: 0, over: false, rain: false,
+    time: gentle ? GENTLE.time : RULES.startTime, clock: 0, score: 0, combo: 1, nearMisses: 0, over: false, rain: false,
     police, heli, missions, zone: 'town', loot, hp: 100, lives, coins: 0, takedowns: 0, power: null, powerLeft: 0, cause: null,
     get order() { return you.order; }, get deliveries() { return you.deliveries; },
   };
@@ -38,12 +41,12 @@ export function createGame(seed, listener = () => {}, { extras = true, copWeight
 
   function hurt(amount) {
     if (!extras) return;
-    g.hp = Math.max(0, g.hp - amount * g.stats.armor);
+    g.hp = Math.max(0, g.hp - amount * g.stats.armor * (warmUp() ? GENTLE.hurt : 1));
     if (g.hp > 0) return;
     if (g.lives > 0) revive(); else end('wreck');
   }
   function finishMission(mission, prize) {
-    g.coins += prize.coins; g.score += prize.score; g.time = Math.min(RULES.maxTime, g.time + prize.seconds);
+    g.coins += prize.coins; g.score += prize.score; g.time = Math.min(maxTime, g.time + prize.seconds);
     listener('mission', { mission, prize });
   }
   // A flare hurts whoever is under it: the player, patrols and traffic.
@@ -112,12 +115,12 @@ export function createGame(seed, listener = () => {}, { extras = true, copWeight
     const level = you.deliveries, done = you.arrive();
     if (!done) return;
     if (done === 'pickup') {
-      g.time = Math.min(RULES.maxTime, g.time + timeBonus(380, level) * 0.6);
+      g.time = Math.min(maxTime, g.time + timeBonus(380, level) * 0.6);
       emit('pickup', you.order);
       return;
     }
     const bonus = timeBonus(done.distance, level) + g.stats.bonus, points = Math.round((100 + done.distance / 10) * g.combo);
-    g.time = Math.min(RULES.maxTime, g.time + bonus);
+    g.time = Math.min(maxTime, g.time + bonus);
     g.score += points; g.combo = Math.min(RULES.comboMax, g.combo + 1);
     player.boost = Math.min(1, player.boost + 0.25); g.hp = Math.min(100, g.hp + DAMAGE.heal);
     const wanted = Math.min(TRAFFIC.max, TRAFFIC.start + you.deliveries * TRAFFIC.perLevel);
@@ -146,6 +149,8 @@ export function createGame(seed, listener = () => {}, { extras = true, copWeight
 
   function rideRival(dt) {
     const r = rival.body;
+    // Tito starts relaxed and rides harder with each of your deliveries and with your lead.
+    if (gentle) rival.stats.accel = Math.max(GENTLE.rival, Math.min(RULES.rivalAccel, GENTLE.rival + GENTLE.rivalStep * (you.deliveries + (you.deliveries - rival.deliveries) * 0.5)));
     updatePlayer(r, think(WEIGHTS, r, rival.order.target, cars), city, dt, rival.stats, g.rain);
     rival.crash(cars);
     const done = rival.arrive();
@@ -164,7 +169,7 @@ export function createGame(seed, listener = () => {}, { extras = true, copWeight
     if (impact > DAMAGE.wallSpeed && !has('chili')) hurt(DAMAGE.wall);
     if (rival) rideRival(slow);
     if (extras) {
-      police.update(slow, player, cars, g.rain, { onRam: ram, onWreck: wreckCop });
+      police.update(slow, player, cars, g.rain, warmUp() ? GENTLE.heat : 1, { onRam: ram, onWreck: wreckCop });
       heli.update(slow, player, police.stars, police.hidden > 0, { onArrive: () => emit('heli'), onFlare: flare });
       const zone = zoneAt(player.x, player.y);
       if (zone !== g.zone) { g.zone = zone; emit('zone', zone); }
@@ -173,7 +178,7 @@ export function createGame(seed, listener = () => {}, { extras = true, copWeight
     }
     if (g.over) return;
     const hit = has('chili') ? null : you.crash(cars);
-    if (hit) { hit.passed = 2; g.combo = 1; g.time = Math.max(0, g.time - g.stats.crash); emit('crash', g.stats.crash); police?.warm(POLICE.crashHeat); hurt(DAMAGE.car); }
+    if (hit) { hit.passed = 2; g.combo = 1; g.time = Math.max(0, g.time - g.stats.crash); emit('crash', g.stats.crash); if (!warmUp()) police?.warm(POLICE.crashHeat); hurt(DAMAGE.car); }
     if (g.over) return;
     closePasses();
     deliver();

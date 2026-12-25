@@ -8,6 +8,8 @@ import { createAudio } from './audio.js';
 import { POWERS } from './loot.js';
 import { buySpare, emptyGarage, pick, SPARE_PRICE, VEHICLES } from './garage.js';
 import { ZONES } from './zones.js';
+import { createCoach } from './coach.js';
+import { nextGoal, verdict } from './ending.js';
 
 const $ = (id) => document.getElementById(id);
 const STEP = 1 / 60;
@@ -48,6 +50,30 @@ const garage = {
 };
 garage.load(); garage.show();
 
+const touch = matchMedia('(pointer: coarse)').matches;
+const lessons = {
+  read() { try { return JSON.parse(localStorage.getItem('arepa-run-lessons')) ?? []; } catch { return []; } },
+  save(list) { try { localStorage.setItem('arepa-run-lessons', JSON.stringify(list)); } catch { /* the hints come back next time */ } },
+};
+let coach = createCoach(), hint = null;
+function teach(dt) {
+  const now = coach.next(game, dt);
+  if (now === hint) return;
+  if (hint && hint.id !== 'move') lessons.save(coach.learned);
+  hint = now; $('coach').hidden = !now;
+  if (now) $('coach').replaceChildren(...((touch && now.touch) || now.keys).map((part) => { const el = document.createElement(part.key ? 'kbd' : 'span'); el.textContent = part.key ?? part; return el; }));
+}
+
+// The AI view draws what each patrol's network decides. It opens by itself for a moment when the first patrol arrives.
+const PEEK = 9;
+let mind = false, peek = null;
+function setMind(on) { mind = on; peek = 0; $('mind').setAttribute('aria-pressed', String(on)); }
+function showMind(dt) {
+  if (peek === null && game.police.cops.length) { peek = PEEK; toast('Police! They learned to chase you by playing'); }
+  if (peek > 0) peek = Math.max(0, peek - dt);
+  return mind || peek > 0;
+}
+
 const newSeed = () => (daily ? Number(today.replaceAll('-', '')) : params.has('seed') ? Number(params.get('seed')) || 1 : Math.floor(Math.random() * 1e9));
 
 // Behind the menu, Tito's network plays the real game by itself.
@@ -59,7 +85,8 @@ function playDemo() {
   game.update(think(WEIGHTS, game.player, game.order.target, game.cars), STEP);
 }
 
-let game = newDemo(), state = 'menu', last = performance.now(), pending = 0, freeze = 0, toastTimer;
+let view = false;
+let game = newDemo(), state = 'menu', waiting = false, last = performance.now(), pending = 0, freeze = 0, toastTimer;
 renderer.snap(game.player);
 
 function toast(text) {
@@ -106,11 +133,11 @@ function choose(i) {
 
 function showMenu(title, lead, button) {
   $('menu').querySelector('h1').textContent = title; $('lead').textContent = lead; $('play').textContent = button;
-  $('menu').hidden = false; $('hud').hidden = true; $('choice').hidden = true; garage.show(); $('garage').hidden = state === 'paused'; $('nitro').hidden = true; $('play').focus();
+  $('menu').hidden = false; $('hud').hidden = true; $('choice').hidden = true; garage.show(); $('garage').hidden = state === 'paused'; $('nitro').hidden = $('mind').hidden = $('coach').hidden = true; hint = null; $('copy').hidden = state !== 'over'; $('play').focus();
 }
 function resume() {
   audio.start(); state = 'playing';
-  $('menu').hidden = true; $('hud').hidden = false; $('choice').hidden = !game.choice; $('nitro').hidden = !matchMedia('(pointer: coarse)').matches;
+  $('menu').hidden = true; $('hud').hidden = false; $('choice').hidden = !game.choice; $('nitro').hidden = !touch; $('mind').hidden = false;
   $('play').blur();
 }
 function start(isDaily) {
@@ -119,7 +146,8 @@ function start(isDaily) {
   const lives = daily ? 0 : garage.data.spare;
   game = createGame(newSeed(), onEvent, { vehicle: garage.vehicle, lives });
   if (lives) garage.save({ ...garage.data, spare: 0 });
-  renderer.snap(game.player); $('result').hidden = true; pending = 0; resume();
+  coach = createCoach(lessons.read()); waiting = true; peek = null;
+  renderer.snap(game.player); $('result').hidden = $('next').hidden = true; pending = 0; resume();
 }
 function finish() {
   state = 'over';
@@ -131,17 +159,17 @@ function finish() {
   $('result').replaceChildren(...rows.flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
   $('result').hidden = false;
   $('best').textContent = `${daily ? 'Best today' : 'Best score'}: ${best.read()}`;
-  $('copy').hidden = false;
-  const lead = you > tito ? `You beat Tito ${you} to ${tito}. He wants a rematch.` : you === tito ? `A draw, ${you} all. Settle it.` : `Tito won ${tito} to ${you}. He will not stop talking about it.`;
-  const wreck = game.cause === 'wreck';
-  showMenu(you > tito ? 'You win!' : record ? 'New best!' : wreck ? 'Wrecked!' : 'Kitchen closed', wreck ? `Your ride blew up. ${lead}` : lead, 'Ride again');
+  const { title, lead } = verdict({ you, tito, record, wreck: game.cause === 'wreck' }), goal = nextGoal(garage.data);
+  $('next').textContent = goal; $('next').hidden = !goal;
+  showMenu(title, lead, 'Ride again');
 }
 function pause() {
   if (state !== 'playing') return;
-  state = 'paused'; $('result').hidden = true; showMenu('Paused', 'The arepas are getting cold.', 'Keep riding');
+  state = 'paused'; $('result').hidden = $('next').hidden = true; showMenu('Paused', 'The arepas are getting cold.', 'Keep riding');
 }
 
 $('play').addEventListener('click', () => (state === 'paused' ? resume() : start(daily && state === 'over')));
+$('mind').addEventListener('click', () => { setMind(!(mind || peek > 0)); $('mind').blur(); });
 $('daily').addEventListener('click', () => start(true));
 $('copy').addEventListener('click', async () => {
   const text = `Arepa Run${daily ? ` ${today}` : ''}: ${game.score} points. Me ${game.deliveries}, Tito ${game.rival.deliveries}. ${location.origin}${location.pathname}`;
@@ -149,9 +177,10 @@ $('copy').addEventListener('click', async () => {
   setTimeout(() => { $('copy').textContent = 'Copy result'; }, 1500);
 });
 addEventListener('keydown', (e) => {
-  if (e.repeat) return;
+  if (e.repeat) { if (e.target.tagName === 'BUTTON') e.preventDefault(); return; } // a held boost key must not press "Ride again"
   if (e.code === 'KeyP' || e.code === 'Escape') state === 'paused' ? resume() : pause();
   if (/^Digit[1-3]$/.test(e.code)) choose(Number(e.code.at(-1)) - 1);
+  if (e.code === 'KeyV' && state === 'playing') setMind(!(mind || peek > 0));
   if (e.code === 'KeyM') toast(audio.toggle() ? 'Sound off' : 'Sound on');
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -185,12 +214,13 @@ function siren() {
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (state === 'playing') {
-    if (freeze > 0) freeze -= dt; else pending += dt; // a tiny pause gives hits their weight
+    if (waiting) { const k = input.read(); waiting = !(k.throttle || k.steer || k.boost); } // the clock starts with the rider
+    else if (freeze > 0) freeze -= dt; else pending += dt; // a tiny pause gives hits their weight
     while (pending >= STEP && state === 'playing') { game.update(input.read(), STEP); pending -= STEP; }
-    hud();
+    if (state === 'playing') { hud(); teach(dt); view = showMind(dt); }
   } else if (state === 'menu') { pending += dt; while (pending >= STEP) { playDemo(); pending -= STEP; } }
   audio.frame(state === 'playing' && !game.choice, game.player.speed, game.player.boosting, game.time < 10, siren(), game.heli.on ? Math.max(0, 1 - Math.hypot(game.heli.x - game.player.x, game.heli.y - game.player.y) / 900) : 0);
-  renderer.draw(game, dt, state === 'playing', garage.vehicle);
+  renderer.draw(game, dt, state === 'playing', garage.vehicle, view);
   requestAnimationFrame(frame);
 }
 if (best.read()) $('best').textContent = `Best score: ${best.read()}`;

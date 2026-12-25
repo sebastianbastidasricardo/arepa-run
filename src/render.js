@@ -216,7 +216,7 @@ export function createRenderer(canvas) {
     fx,
     shake(n) { if (!still.matches) cam.shake = Math.max(cam.shake, n); },
     snap(p) { cam.x = p.x; cam.y = p.y; fx.clear(); },
-    draw(g, dt, playing, paint) {
+    draw(g, dt, playing, paint, minds) {
       // Slow computers get fewer pixels instead of a slower game.
       slow = playing && document.hasFocus() && dt > 0.024 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 90 && sharp > 0.7) { sharp = sharp > 1 ? 1 : 0.7; slow = 0; resize(); }
@@ -267,7 +267,7 @@ export function createRenderer(canvas) {
 
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.fillStyle = vignette; c.fillRect(0, 0, w, h);
-      if (playing) drawOverlay(c, w, h, g, t, still.matches, (x, y) => [w / 2 + (x - cam.x) * scale(), h / 2 + (y - cam.y) * scale()]);
+      if (playing) drawOverlay(c, w, h, g, t, still.matches, (x, y) => [w / 2 + (x - cam.x) * scale(), h / 2 + (y - cam.y) * scale()], minds);
     },
   };
 }

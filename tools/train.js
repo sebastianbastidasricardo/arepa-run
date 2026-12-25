@@ -22,7 +22,7 @@ function ride(weights, seed) {
 // Patrols (2 to 5 stars) and the rider (careful or reckless) change with the city.
 function hunt(weights, seed) {
   let rams = 0, lost = 0;
-  const g = createGame(seed, (n) => { if (n === 'ram') rams++; if (n === 'explosion') lost++; }, { copWeights: weights });
+  const g = createGame(seed, (n) => { if (n === 'ram') rams++; if (n === 'explosion') lost++; }, { copWeights: weights, gentle: false });
   const rider = seed % 2 ? plain : WEIGHTS, heat = 2.5 + (seed >> 1) % 4;
   for (let i = 0; i < 3600; i++) {
     g.time = 50; g.hp = 100; g.police.heat = heat; g.loot.items.length = 0; g.heli.flares.length = 0; // flares would hide what the patrols learn

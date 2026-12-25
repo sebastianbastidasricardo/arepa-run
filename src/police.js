@@ -23,9 +23,9 @@ export function createPolice(rng, city, weights) {
   po.warm = (amount) => { po.heat = Math.min(5.9, po.heat + amount); };
   po.remove = (cop) => { po.cops = po.cops.filter((c) => c !== cop); wait = POLICE.respawn; };
 
-  // onRam(cop) runs when a patrol touches the player, onWreck(cop) when traffic destroys one.
-  po.update = (dt, p, cars, wet, { onRam, onWreck }) => {
-    po.warm(dt / POLICE.secondsPerStar); po.hidden = Math.max(0, po.hidden - dt); wait -= dt;
+  // pace slows the stars down in the first minute. onRam(cop) runs when a patrol touches the player, onWreck(cop) when traffic destroys one.
+  po.update = (dt, p, cars, wet, pace, { onRam, onWreck }) => {
+    po.warm((pace * dt) / POLICE.secondsPerStar); po.hidden = Math.max(0, po.hidden - dt); wait -= dt;
     if (po.cops.length < POLICE.count[po.stars] && wait <= 0) { spawn(p); wait = 1.2; }
     for (const cop of [...po.cops]) {
       const b = cop.body, far = Math.hypot(p.x - b.x, p.y - b.y);
@@ -34,6 +34,7 @@ export function createPolice(rng, city, weights) {
       const lost = po.hidden > 0 || cop.stun > 0;
       b.boost = 1;
       const input = lost ? { steer: 0, heading: null, throttle: 0, boost: false } : chase(weights, b, p, cars, po.cops.map((o) => o.body));
+      cop.mind = input.mind ?? null;
       updatePlayer(b, input, city, dt, cop.stats, wet);
       for (const o of po.cops) if (o.id < cop.id) {
         const dx = b.x - o.body.x, dy = b.y - o.body.y, d = Math.hypot(dx, dy) || 1;

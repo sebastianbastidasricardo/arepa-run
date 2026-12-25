@@ -84,7 +84,7 @@ export function createRenderer3D(canvas, over) {
     pose: null, // { pitch, tall, x, y }: a fixed camera for pictures
     shake(n) { if (!still.matches) cam.shake = Math.max(cam.shake, n); },
     snap(p) { cam.x = p.x; cam.y = p.y; fx.clear(); },
-    draw(g, dt, playing, v) {
+    draw(g, dt, playing, v, minds) {
       slow = playing && document.hasFocus() && dt > 0.026 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 80 && sharp > 0.6) { sharp = sharp > 1 ? 1 : sharp > 0.8 ? 0.75 : 0.55; slow = 0; resize(); } // fewer pixels instead of a slower game
       const p = g.player, t = (time += dt); wet += ((g.rain ? 1 : 0) - wet) * Math.min(1, dt * 1.5);
@@ -134,7 +134,7 @@ export function createRenderer3D(canvas, over) {
       screenPass(final, null, { uTex: plain.tex, uB1: b1.tex, uB2: b2.tex }, (k) => { gl.uniform1f(k.uTime, t); gl.uniform1f(k.uExp, 1.05 + sky.night * 0.12); });
 
       c.clearRect(0, 0, w, h);
-      if (playing) { drawTexts(c, fx.texts, project); drawOverlay(c, w, h, g, t, still.matches, project); }
+      if (playing) { drawTexts(c, fx.texts, project); drawOverlay(c, w, h, g, t, still.matches, project, minds); }
     },
   };
 }

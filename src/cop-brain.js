@@ -24,5 +24,9 @@ export function chase(weights, b, p, cars, partners) {
   const out = forward(weights, [Math.sin(off), Math.cos(off), b.speed / 500, Math.min(1, far / 700), rvx * cos + rvy * sin, -rvx * sin + rvy * cos, partner, ...threats(b, cars)], HIDDEN, OUT);
   // With all weights at zero this is the hand-written chase that the network has to beat.
   const heading = aimAt(b, p, 1 + 2 * out[2]) + out[0], turn = Math.abs(wrap(heading - b.angle));
-  return { steer: 0, heading, throttle: (turn > 1.3 && b.speed > 140) || out[1] < -0.5 ? -1 : 1, boost: far > 520 && turn < 0.2 };
+  const brake = out[1] < -0.5;
+  return {
+    steer: 0, heading, throttle: (turn > 1.3 && b.speed > 140) || brake ? -1 : 1, boost: far > 520 && turn < 0.2,
+    mind: { heading, far, lead: 1 + 2 * out[2], swerve: out[0], brake }, // what the network decided, for the AI view
+  };
 }

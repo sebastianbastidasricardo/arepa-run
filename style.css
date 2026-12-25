@@ -47,3 +47,8 @@ h1 img { display:block; width:min(330px,74vw) }
 summary { cursor:pointer; font-weight:700; margin-bottom:10px } summary:focus-visible { outline:3px solid var(--ink); outline-offset:3px }
 #over { pointer-events:auto }
 #mission { grid-column:1/-1; color:#8fe6ff; font-weight:700; font-size:15px } #mission::before { content:'Mission: ' }
+#coach { position:fixed; left:50%; bottom:15%; transform:translateX(-50%); width:max-content; max-width:min(560px,92vw); padding:14px 20px; background:#0b1026e6; border-radius:12px; font-size:20px; font-weight:700; text-align:center; pointer-events:none } #coach kbd { font-size:18px; padding:5px 10px; margin:0 3px; background:#fff2 }
+#mind { position:fixed; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); font-size:15px; padding:11px 15px; background:#0b1026cc } #mind[aria-pressed=true] { color:var(--corn); box-shadow:inset 0 0 0 2px var(--corn) } #mind:has(~ #nitro:not([hidden])) { bottom:136px }
+#ai { font-size:15px; margin-bottom:14px } #ai b { color:var(--corn) }
+#next { margin-top:10px; color:#8fe6ff; font-weight:700 }
+@media (max-width:620px) { #coach { bottom:190px; font-size:17px; padding:11px 15px } }

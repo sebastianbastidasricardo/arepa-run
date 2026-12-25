@@ -14,6 +14,12 @@ export const RULES = {
   rainFrom: 4, rainOn: 18, rainOff: 22, wetGrip: 0.38, rivalAccel: 0.94,
 };
 
+// The first minute is kinder, so that a new rider gets to see the game. Training switches this off.
+export const GENTLE = {
+  time: 55, maxTime: 75, traffic: 14, orders: 3, spread: 260, pickup: 320, deliver: 420,
+  heat: 0.45, hurt: 0.6, rival: 0.46, rivalStep: 0.04,
+};
+
 export const DAMAGE = { car: 14, ram: 9, wall: 3, wallSpeed: 280, heal: 10, wrench: 40, revive: 60, reviveSafe: 3, smoke: 55, fire: 28 };
 export const POLICE = { secondsPerStar: 24, count: [0, 1, 2, 3, 4, 6], accel: 0.86, accelPerStar: 0.035, respawn: 3.5, crashHeat: 0.3, smokeCool: 1.6 };
 export const HELI = { fromStars: 4, speed: 520, height: 150, lightSpeed: 330, lightRadius: 72, lockTime: 1.7, fuse: 1.15, blast: 78, damage: 16 };
