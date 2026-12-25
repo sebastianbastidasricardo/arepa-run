@@ -17,7 +17,7 @@ export function createRenderer3D(canvas, over) {
   const solid = G.program(solidVS, solidFS), cast = G.program(shadowVS, shadowFS), sprite = G.program(spriteVS, spriteFS), blur = G.program(screenVS, blurFS), final = G.program(screenVS, finalFS);
   const fixed = G.batch(gl.STATIC_DRAW), moving = G.batch(gl.STREAM_DRAW), quads = G.sprites(), shadow = G.shadowMap(SHADOW), fx = createEffects();
   const phone = matchMedia('(pointer: coarse)').matches;
-  const cam = { x: SIZE / 2, y: SIZE / 2, zoom: 1, shake: 0 };
+  const cam = { x: SIZE / 2, y: SIZE / 2, zoom: 1, shake: 0 }, shot = { pitch: PITCH, tall: 300, x: 0, y: 0, yaw: 0, hold: 0 };
   let w = 0, h = 0, dpr = 1, sharp = phone ? 1 : 1.5, slow = 0, city = null, main, plain, b1, b1t, b2, b2t, W, H, time = 0, wet = 0, view, eye;
 
   const sheet = document.createElement('canvas'); sheet.width = 512; sheet.height = 512;
@@ -34,11 +34,17 @@ export function createRenderer3D(canvas, over) {
 
   const project = (x, y, up = 0) => { const v = (i) => view[i] * x + view[4 + i] * up + view[8 + i] * y + view[12 + i], k = v(3); return [(v(0) / k * 0.5 + 0.5) * w, (0.5 - v(1) / k * 0.5) * h]; };
 
-  function camera(p, dt, pose, aside) {
+  // With a pose the camera sits still beside the player. When the pose ends it glides to the riding view.
+  function camera(p, dt, pose) {
     const ease = 1 - Math.exp(-7 * dt), look = still.matches ? 0 : 0.3; cam.x += (p.x + p.vx * look - cam.x) * ease; cam.y += (p.y + p.vy * look - cam.y) * ease;
     cam.zoom += ((still.matches ? 1 : 1 + Math.min(0.17, p.speed / 3200)) - cam.zoom) * Math.min(1, dt * 2.5); cam.shake = Math.max(0, cam.shake - dt * 34);
-    const pitch = pose?.pitch ?? PITCH, tall = pose?.tall ?? ((960 * h) / Math.max(w, h)) * cam.zoom, d = tall / 2 / Math.tan(FOV / 2), j = () => (Math.random() - 0.5) * cam.shake, at = pose ? [p.x + pose.x, 0, p.y + pose.y] : [cam.x + j() - aside, 0, cam.y + 14 + j()];
-    eye = [at[0], d * Math.sin(pitch), at[2] + d * Math.cos(pitch)]; const l = lookAt(eye, at); view = mul(perspective(FOV, w / h, d * 0.2, d * 4), l.m); return { ...l, reach: Math.max(tall * 1.15, (960 * w) / Math.max(w, h) * 0.8) };
+    if (pose) Object.assign(shot, { yaw: 0 }, pose, { hold: 1 }); else shot.hold = still.matches || shot.hold < 0.004 ? 0 : shot.hold * Math.exp(-3.2 * dt);
+    const k = shot.hold, blend = (a, b) => a + (b - a) * k, shake = () => (Math.random() - 0.5) * cam.shake;
+    const pitch = blend(PITCH, shot.pitch), tall = blend(((960 * h) / Math.max(w, h)) * cam.zoom, shot.tall), yaw = shot.yaw * k, d = tall / 2 / Math.tan(FOV / 2);
+    const at = [blend(cam.x, p.x + shot.x) + shake() * (1 - k), 0, blend(cam.y + 14, p.y + shot.y) + shake() * (1 - k)], back = d * Math.cos(pitch);
+    eye = [at[0] + back * Math.sin(yaw), d * Math.sin(pitch), at[2] + back * Math.cos(yaw)];
+    const l = lookAt(eye, at); view = mul(perspective(FOV, w / h, d * 0.2, d * (4 + 5 * k)), l.m);
+    return { ...l, reach: Math.max(tall * 1.15, ((960 * w) / Math.max(w, h)) * 0.8, 1000 * k) };
   }
 
   // The brightest nearby things become real lights. The player's headlight always comes first.
@@ -81,7 +87,7 @@ export function createRenderer3D(canvas, over) {
 
   return {
     fx,
-    pose: null, // { pitch, tall, x, y }: a fixed camera for pictures
+    pose: null, // { pitch, tall, x, y, yaw }: a fixed camera for the menus and pictures
     shake(n) { if (!still.matches) cam.shake = Math.max(cam.shake, n); },
     snap(p) { cam.x = p.x; cam.y = p.y; fx.clear(); },
     draw(g, dt, playing, v, minds) {
@@ -89,7 +95,7 @@ export function createRenderer3D(canvas, over) {
       if (slow > 80 && sharp > 0.6) { sharp = sharp > 1 ? 1 : sharp > 0.8 ? 0.75 : 0.55; slow = 0; resize(); } // fewer pixels instead of a slower game
       const p = g.player, t = (time += dt); wet += ((g.rain ? 1 : 0) - wet) * Math.min(1, dt * 1.5);
       if (city !== g.city) { city = g.city; buildScene(fixed, city); }
-      const sky = skyAt(g.clock, wet), l = camera(p, dt, this.pose, !playing && w > 900 ? 170 : 0), chili = g.power === 'chili' && g.powerLeft > 0;
+      const sky = skyAt(g.clock, wet), l = camera(p, dt, this.pose), chili = g.power === 'chili' && g.powerLeft > 0;
 
       if (playing) {
         if (p.skid) fx.skid(p); for (const q of g.police.cops) { if (q.body.skid) fx.skid(q.body); if (q.hp < 2 && Math.random() < 0.4) fx.smoke(q.body.x, q.body.y); }

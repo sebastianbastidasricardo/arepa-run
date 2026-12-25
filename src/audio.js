@@ -66,6 +66,7 @@ export function createAudio() {
     play(name) {
       if (!ctx) return;
       const t = ctx.currentTime;
+      if (name === 'click') tone(660, t, 0.07, 0.16, 'square', 880);
       if (name === 'pickup') [523, 784].forEach((f, i) => tone(f, t + i * 0.08, 0.18, 0.25));
       if (name === 'deliver') [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.07, 0.24, 0.28));
       if (name === 'upgrade') [440, 554, 659].forEach((f) => tone(f, t, 0.5, 0.16));

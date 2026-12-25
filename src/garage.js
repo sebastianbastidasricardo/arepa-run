@@ -1,3 +1,5 @@
+import { baseStats } from './upgrades.js';
+
 // Vehicles bought with coins from every run. Each one trades something, and the scooter is the reference.
 export const VEHICLES = [
   { id: 'salsa', kind: 'scooter', name: 'Scooter', price: 0, text: 'Balanced', paint: '#ff5a3c', jacket: '#3a86c8', fit: () => {} },
@@ -22,4 +24,11 @@ export function pick(garage, id) {
 export function buySpare(garage) {
   if (garage.spare || garage.coins < SPARE_PRICE) return null;
   return { ...garage, coins: garage.coins - SPARE_PRICE, spare: 1 };
+}
+
+// Bars for the garage, from 0 to 1, read from what the vehicle really changes.
+export function ratings(vehicle) {
+  const s = baseStats(); vehicle.fit(s);
+  const bar = (v, low, high) => Math.max(0.1, Math.min(1, (v - low) / (high - low)));
+  return [['Speed', 'bolt', bar(s.accel, 0.86, 1.12)], ['Strength', 'shield', bar(1 / s.armor, 0.55, 1.4)], ['Grip', 'tyre', bar(s.grip, 0.75, 1.2)]];
 }

@@ -25,7 +25,7 @@ The clock waits until you move, and short hints teach the first delivery.
 - **Helicopter:** it arrives at four stars. Stay in its light and it drops a flare where you are heading. The flare also wrecks patrols, so you can use it against them.
 - **Missions:** one short goal at a time, like delivering twice without a crash. Each one pays 15 coins, 200 points and 4 seconds.
 - **Power-ups:** super chili (smash through everything), black coffee (slow city), coin magnet, kitchen smoke (lose the police) and toolbox (repair).
-- **Coins** add score and buy vehicles in the garage: a cargo trike, dune buggy, street racer and food truck. Each one trades something, like speed for strength. An extra life for the next run costs 80 coins, and a rare one lies on the street.
+- **Coins** add score and buy vehicles in the garage, where each one turns in 3D with its speed, strength and grip: a cargo trike, dune buggy, street racer and food truck. Each one trades something, like speed for strength. An extra life for the next run costs 80 coins, and a rare one lies on the street.
 - **Landscapes:** the old town sits between a red canyon, a palm coast, cold highlands and a rain forest.
 - **A gentle start:** the first three orders are close by, streets are quieter and the police take longer to notice you.
 - Each delivery adds traffic and shortens the time bonus, so every run ends.
@@ -95,7 +95,7 @@ It rams 10% more and loses 55% fewer patrols. The gain in training score was 2.5
 
 **AI view:** press V to see each patrol's decision drawn on the street, with where it is heading and whether it is cutting you off, swerving or braking. It reads the three outputs of the network. It opens by itself for a few seconds when the first patrol of a run arrives.
 
-Behind the menu, Tito's network plays the real game by itself.
+On the home screen, Tito's network rides your vehicle through the real game.
 
 ### In the workflow
 
@@ -111,6 +111,10 @@ It also exposed a mistake. The first bot had perfect reflexes, so the game was b
 | Meets the helicopter | 20% | 45% |
 
 It is still a simulation, not a test with real players.
+
+## Interface
+
+Every screen has one main button, and the 3D city is always visible behind it. The home screen is a live chase, the garage is a real street, and the camera glides from the menu into the run. The layout was checked at computer and phone sizes, and it respects the reduced motion setting.
 
 ## How it is built
 
@@ -135,6 +139,8 @@ Each frame has four steps: a shadow map from the sun or moon; the city with stre
 | `src/render.js`, `src/effects.js`, `src/scenery.js` | The light 2D version |
 | `tools/cover.html` | Stages the cover picture with the real engine |
 | `src/audio.js`, `src/input.js` | Synthesised sound; keyboard and touch |
+| `src/screens.js`, `src/hud.js`, `src/icons.js` | Menus and garage; what you see while riding; icons drawn for this game |
+| `src/showroom.js`, `src/store.js` | The quiet street behind the garage; what the browser remembers |
 | `src/main.js` | Connects everything and runs the rules at a fixed 60 steps per second |
 
 ## Rights

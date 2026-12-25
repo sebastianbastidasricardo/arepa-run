@@ -6,9 +6,9 @@ import { buildCity } from '../src/city.js';
 import { spawnCar, updateTraffic } from '../src/traffic.js';
 import { createMissions } from '../src/missions.js';
 import { ZONES } from '../src/zones.js';
-import { buySpare, emptyGarage, pick, VEHICLES } from '../src/garage.js';
+import { buySpare, emptyGarage, pick, ratings, VEHICLES } from '../src/garage.js';
 import { chase, COP_WEIGHT_COUNT } from '../src/cop-brain.js';
-import { nextGoal, verdict } from '../src/ending.js';
+import { goalShare, nextGoal, verdict } from '../src/ending.js';
 import { GENTLE, PLAYER, RULES, SIZE, timeBonus } from '../src/config.js';
 
 const DT = 1 / 60;
@@ -196,10 +196,17 @@ test('a patrol tells what its network decided', () => {
 });
 
 test('the end screen says what comes next', () => {
-  assert.deepEqual(verdict({ you: 0, tito: 3, record: true, wreck: false }).title, 'Tito wins');
-  assert.equal(verdict({ you: 4, tito: 3, record: false, wreck: true }).title, 'You win!');
-  assert.match(verdict({ you: 2, tito: 3, record: false, wreck: false }).lead, /2 more/);
+  assert.deepEqual(verdict({ you: 0, tito: 3, wreck: false }).title, 'Tito wins');
+  assert.equal(verdict({ you: 4, tito: 3, wreck: true }).title, 'You win!');
+  assert.match(verdict({ you: 2, tito: 3, wreck: false }).lead, /2 more/);
   assert.match(nextGoal({ ...emptyGarage(), coins: 50 }), /10 more coins.*Cargo trike/);
   assert.match(nextGoal({ ...emptyGarage(), coins: 60 }), /can buy.*Cargo trike/);
+  assert.equal(goalShare({ ...emptyGarage(), coins: 30 }), 0.5);
   assert.equal(nextGoal({ ...emptyGarage(), owned: VEHICLES.map((v) => v.id) }), '');
+});
+
+test('garage bars follow what each vehicle changes', () => {
+  const [scooter, , buggy, racer, truck] = VEHICLES.map((v) => Object.fromEntries(ratings(v).map(([name, , value]) => [name, value])));
+  assert.ok(racer.Speed > scooter.Speed && racer.Strength < scooter.Strength);
+  assert.ok(truck.Strength > scooter.Strength && truck.Speed < scooter.Speed && buggy.Grip > scooter.Grip);
 });

@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Arepa Run</title>
 <meta name="description" content="Deliver hot arepas across a 3D city, outrun police that learned to chase you, and beat Tito.">
+<meta name="theme-color" content="#141a33">
 <meta property="og:title" content="Arepa Run">
+<meta property="og:description" content="Deliver hot arepas, beat Tito and outrun police that learned to chase you.">
 <meta property="og:image" content="https://sebastianbastidasricardo.github.io/arepa-run/cover.jpg">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -13,50 +15,76 @@
 <body>
 <canvas id="view"></canvas>
 <canvas id="over"></canvas>
+
 <div id="hud" hidden>
-  <div class="stat"><small>Time</small><b id="time">45</b></div>
-  <div class="stat"><small>Score</small><b id="score">0</b></div>
-  <div class="stat"><small>Combo</small><b id="combo">x1</b></div>
-  <div class="stat"><small>You / Tito</small><b id="race">0 / 0</b></div>
-  <div class="stat"><small>Coins</small><b id="coins">0</b></div>
-  <div id="stars" role="img" aria-label="Police level 0"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div>
-  <div id="order" role="status"></div>
-  <div id="mission" aria-label="Mission"></div>
-  <div class="bar"><span>Health <em id="lives"></em></span><div><i id="hp"></i></div></div>
-  <div class="bar"><span>Boost</span><div><i id="boost"></i></div></div>
-  <div id="power" hidden></div>
+  <div id="duel">
+    <span class="you">You <b id="you">0</b></span><span class="tito"><b id="tito">0</b> Tito</span>
+  </div>
+  <div id="clock"><b id="time">55</b><div id="stars" role="img" aria-label="Police level 0"><i data-icon="star"></i><i data-icon="star"></i><i data-icon="star"></i><i data-icon="star"></i><i data-icon="star"></i></div></div>
+  <div id="points"><b id="score">0</b><span id="combo">x1</span></div>
+  <div id="jobs">
+    <p id="order" role="status"></p>
+    <p id="mission" aria-label="Mission"><i data-icon="flag"></i><span></span></p>
+    <p id="power" hidden></p>
+  </div>
+  <div id="bars">
+    <div class="bar" aria-label="Health"><i data-icon="heart"></i><div><u id="hp"></u></div><em id="lives"></em></div>
+    <div class="bar" aria-label="Boost"><i data-icon="bolt"></i><div><u id="boost"></u></div></div>
+  </div>
 </div>
 <div id="toast" aria-live="polite"></div>
 <div id="coach" role="status" hidden></div>
-<button id="mind" class="quiet" aria-pressed="false" hidden>AI view</button>
-<button id="nitro" hidden>Boost</button>
-<main id="menu">
+<button id="mind" class="chip" aria-pressed="false" hidden><i data-icon="eye"></i>AI view</button>
+<button id="hold" class="round" aria-label="Pause" hidden><i data-icon="pause"></i></button>
+<button id="nitro" aria-label="Boost" hidden><i data-icon="bolt"></i></button>
+
+<main id="home" class="screen">
+  <header><span class="wallet"><i data-icon="coin"></i><b>0</b></span><button class="round sound" aria-label="Sound"><i data-icon="sound"></i></button></header>
   <h1><img src="logo.svg" alt="Arepa Run"></h1>
-  <p id="lead">Pick up hot arepas. Deliver more than Tito before the clock runs out.</p>
-  <p id="next" hidden></p>
-  <dl id="result" hidden></dl>
-  <div id="buttons">
-    <button id="play">Start delivering</button>
-    <button id="daily" class="quiet">City of the day</button>
-    <button id="copy" class="quiet" hidden>Copy result</button>
+  <div class="dock">
+    <p>Beat Tito. Outrun police that learned to chase you.</p>
+    <button id="play" class="main"><i data-icon="play"></i>Play</button>
+    <nav><button id="open-garage" class="tile"><i data-icon="garage"></i>Garage</button><button id="daily" class="tile"><i data-icon="today"></i>City of the day</button></nav>
   </div>
-  <p id="ai"><b>Your rivals are trained AI.</b> Tito learned to deliver and the police learned to chase by playing this game.</p>
-  <section id="garage" aria-label="Garage"><h2>Garage <span id="wallet"></span></h2><div id="rides"></div></section>
-  <details><summary>How to play</summary><ul id="help">
-    <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to ride</li>
-    <li><kbd>Space</kbd> to boost. Pass close to cars to refill it</li>
-    <li>Lead the police into traffic to wreck them</li>
-    <li>Finish missions for coins and time</li>
-    <li>At 4 stars a helicopter arrives. Trick its flares into hitting the police</li>
-    <li><kbd>V</kbd> to see what the police are thinking</li>
-    <li><kbd>P</kbd> pause, <kbd>M</kbd> sound</li>
-    <li>On a phone, hold a finger where you want to go</li>
-  </ul></details>
-  <p id="best"></p>
 </main>
-<section id="choice" role="dialog" aria-labelledby="choicetitle" hidden>
-  <h2 id="choicetitle">Pick an upgrade</h2>
-  <div id="cards"></div>
+
+<section id="garage" class="screen" aria-label="Garage" hidden>
+  <header><button class="round to-home" aria-label="Back"><i data-icon="back"></i></button><span class="wallet"><i data-icon="coin"></i><b>0</b></span></header>
+  <button id="prev" class="round arrow" aria-label="Previous vehicle"><i data-icon="back"></i></button>
+  <button id="next" class="round arrow" aria-label="Next vehicle"><i data-icon="next"></i></button>
+  <div class="dock">
+    <h2 id="ride-name" aria-live="polite"></h2>
+    <p id="ride-text"></p>
+    <div id="ratings"></div>
+    <button id="ride" class="main"></button>
+    <button id="spare" class="chip"></button>
+    <div id="dots" aria-hidden="true"></div>
+  </div>
+</section>
+
+<section id="pause" class="screen dim" aria-label="Paused" hidden>
+  <div class="dock middle">
+    <h2>Paused</h2>
+    <button id="resume" class="main"><i data-icon="play"></i>Keep riding</button>
+    <nav><button class="tile sound"><i data-icon="sound"></i>Sound</button><button class="tile to-home"><i data-icon="home"></i>Quit</button></nav>
+    <ul id="keys"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ride</li><li><kbd>Space</kbd> boost</li><li><kbd>V</kbd> AI view</li><li><kbd>M</kbd> sound</li></ul>
+  </div>
+</section>
+
+<section id="ending" class="screen dim" aria-label="Result" hidden>
+  <div class="dock middle">
+    <h2 id="title" role="status"></h2>
+    <div id="versus"><span class="you">You<b></b></span><span class="tito">Tito<b></b></span></div>
+    <p id="lead"></p>
+    <dl id="result"></dl>
+    <div id="goal"><p></p><div><u></u></div></div>
+    <button id="again" class="main"><i data-icon="play"></i>Ride again</button>
+    <nav><button id="end-garage" class="tile"><i data-icon="garage"></i>Garage</button><button id="share" class="tile"><i data-icon="share"></i><span>Share</span></button><button class="tile to-home"><i data-icon="home"></i>Home</button></nav>
+  </div>
+</section>
+
+<section id="choice" class="screen dim" role="dialog" aria-labelledby="choicetitle" hidden>
+  <div class="dock middle"><h2 id="choicetitle">Pick an upgrade</h2><div id="cards"></div></div>
 </section>
 <script type="module" src="src/main.js"></script>
 </body>
