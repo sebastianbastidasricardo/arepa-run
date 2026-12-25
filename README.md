@@ -116,6 +116,10 @@ It is still a simulation, not a test with real players.
 
 Every screen has one main button, and the 3D city is always visible behind it. The home screen is a live chase, the garage is a real street, and the camera glides from the menu into the run. The layout was checked at computer and phone sizes, and it respects the reduced motion setting.
 
+| Home | Garage | Result |
+|---|---|---|
+| ![Home screen with the logo, a riding courier and a Play button](docs/home.jpg) | ![A street racer turning in the garage with its speed, strength and grip](docs/garage.jpg) | ![Result screen: you 7, Tito 5](docs/result.jpg) |
+
 ## How it is built
 
 Plain JavaScript modules and WebGL2, with no engine or library. Models, textures and sounds are made by code.
